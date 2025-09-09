@@ -1,0 +1,22 @@
+#ifndef STORAGE_H_
+#define STORAGE_H_
+
+#include "init_storage.h"
+#include "gestor_storage.h"
+
+//Logger y config
+t_log* logger_storage;
+t_config* config_storage;
+
+//Variables del config
+char* PUERTO_ESCUCHA;
+bool FRESH_START;
+char* PUNTO_MONTAJE;
+char* RETARDO_OPERACION;
+char* RETARDO_ACCESO_BLOQUE;
+char* LOG_LEVEL;
+
+//FDs
+int fd_storage;
+
+#endif

@@ -1,0 +1,33 @@
+#include "../include/init_master.h"
+#include "../include/conexiones.h"
+
+void inicializar_master(){
+    inicializar_config_master();
+    inicializar_logger_master();
+    inicializar_conexiones_master();
+}
+
+void inicializar_logger_master(){
+    //Creacion de logger
+    t_log_level log_level = log_level_from_string(LOG_LEVEL);
+    logger_master = log_create("master.log", "MASTER_LOG", 1, log_level);
+    if(logger_master == NULL){
+        perror("Error en la creacion del logger.");
+        abort();
+    }
+}
+
+void inicializar_config_master(){
+    //Creacion de config
+	config_master = config_create("master.config");
+	if(config_master == NULL){
+		perror("Error en la creacion del config.");
+		abort();
+	}
+
+    PUERTO_ESCUCHA = config_get_string_value(config_master, "PUERTO_ESCUCHA");
+    ALGORITMO_PLANIFICACION = config_get_string_value(config_master, "ALGORITMO_PLANIFICACION");
+    TIEMPO_AGING = config_get_string_value(config_master, "TIEMPO_AGING");
+    LOG_LEVEL = config_get_string_value(config_master, "LOG_LEVEL");    
+
+}
