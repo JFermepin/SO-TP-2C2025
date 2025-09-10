@@ -4,6 +4,9 @@
 #include "init_storage.h"
 #include "gestor_storage.h"
 
+//Variables generales
+int q_workers = 0;
+
 //Logger y config
 t_log* logger_storage;
 t_config* config_storage;

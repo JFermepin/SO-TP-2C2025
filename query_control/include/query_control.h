@@ -4,6 +4,10 @@
 #include "init_query_control.h"
 #include "gestor_query_control.h"
 
+//Variables generales
+int PRIORIDAD;
+char* PATH;
+
 //Logger y config
 t_log* logger_query_control;
 t_config* config_query_control;
@@ -14,6 +18,6 @@ char* PUERTO_MASTER;
 char* LOG_LEVEL;
 
 //FDs
-int fd_query_control;
+int* socket_master;
 
 #endif

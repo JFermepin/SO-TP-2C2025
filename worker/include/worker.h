@@ -4,6 +4,9 @@
 #include "init_worker.h"
 #include "gestor_worker.h"
 
+//Variables generales
+int WORKER_ID;
+
 //Logger y config
 t_log* logger_worker;
 t_config* config_worker;
@@ -20,6 +23,7 @@ char* PATH_QUERIES;
 char* LOG_LEVEL;
 
 //FDs
-int fd_worker;
+int* socket_storage;
+int* socket_master;
 
 #endif

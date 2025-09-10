@@ -11,7 +11,12 @@
 #include <commons/string.h>
 #include <commons/config.h>
 #include <pthread.h>
-//#include "../../utils/src/cliente/cliente.h"
+#include "../../utils/src/cliente/cliente.h"
+#include "../../utils/src/protocolo/protocolo.h"
+
+//Variables generales
+extern int PRIORIDAD;
+extern char* PATH;
 
 //Logger y config
 extern t_log* logger_query_control;
@@ -23,6 +28,6 @@ extern char* PUERTO_MASTER;
 extern char* LOG_LEVEL;
 
 //FDs
-extern int fd_query_control;
+extern int* socket_master;
 
 #endif

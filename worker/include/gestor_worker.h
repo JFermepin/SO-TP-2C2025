@@ -11,7 +11,11 @@
 #include <commons/string.h>
 #include <commons/config.h>
 #include <pthread.h>
-//#include "../../utils/src/cliente/cliente.h"
+#include "../../utils/src/cliente/cliente.h"
+#include "../../utils/src/protocolo/protocolo.h"
+
+//Variables generales
+extern int WORKER_ID;
 
 //Logger y config
 extern t_log* logger_worker;
@@ -29,6 +33,7 @@ extern char* PATH_QUERIES;
 extern char* LOG_LEVEL;
 
 //FDs
-extern int fd_worker;
+extern int* socket_storage;
+extern int* socket_master;
 
 #endif

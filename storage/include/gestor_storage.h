@@ -11,7 +11,11 @@
 #include <commons/string.h>
 #include <commons/config.h>
 #include <pthread.h>
-//#include "../../utils/src/cliente/cliente.h"
+#include "../../utils/src/servidor/servidor.h"
+#include "../../utils/src/protocolo/protocolo.h"
+
+//Variables generales
+extern int q_workers;
 
 //Logger y config
 extern t_log* logger_storage;
