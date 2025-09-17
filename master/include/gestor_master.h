@@ -4,6 +4,7 @@
 // Este archivo contiene las definiciones globales de master.
 // SOLO debe incluirse en master.c. NO incluir en otros modulos 
 // para evitar problemas con el linker (multiples defs)
+// ES NECESARIO TENER ESTO REDEFINIDO???
 
 #include <stdio.h>
 #include <stdlib.h>
