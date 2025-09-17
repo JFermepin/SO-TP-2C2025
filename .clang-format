@@ -1,0 +1,16 @@
+AllowShortFunctionsOnASingleLine: Empty
+BasedOnStyle: LLVM
+BreakBeforeBraces: Attach
+ColumnLimit: 0
+IndentWidth: 4
+UseTab: Never
+SpaceBeforeParens: Never
+SpacesInParentheses: false
+
+MacroBlockBegin: "^\\s*(context|describe|it)\\s*\\("
+MacroBlockEnd: "^\\s*\\}\\s*end\\s*(//.*)?$"
+
+ForEachMacros:
+  - context
+  - describe
+  - it

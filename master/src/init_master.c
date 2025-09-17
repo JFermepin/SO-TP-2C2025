@@ -25,6 +25,7 @@ void inicializar_config_master(){
 		abort();
 	}
 
+    // ESTA BIEN QUE EXTRAIGAMOS TODO COMO STRINGS????
     PUERTO_ESCUCHA = config_get_string_value(config_master, "PUERTO_ESCUCHA");
     ALGORITMO_PLANIFICACION = config_get_string_value(config_master, "ALGORITMO_PLANIFICACION");
     TIEMPO_AGING = config_get_string_value(config_master, "TIEMPO_AGING");

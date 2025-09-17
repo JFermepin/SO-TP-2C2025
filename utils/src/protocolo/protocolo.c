@@ -49,13 +49,14 @@ t_buffer* recibir_buffer_completo(int socket) {
 }
 
 t_paquete* recibir_paquete(int socket) {
+    // Agregar manejo de errores en cada recv y en cada malloc y retornar NULL en caso de error
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer));
 
     recv(socket, &paquete->codigo_operacion, sizeof(op_code), MSG_WAITALL);
     recv(socket, &paquete->buffer->size, sizeof(uint32_t), MSG_WAITALL);
     paquete->buffer->offset = 0;
-    
+
     paquete->buffer->stream = malloc(paquete->buffer->size);
     recv(socket, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
 
