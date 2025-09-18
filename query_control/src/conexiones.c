@@ -64,9 +64,9 @@ void handshake(int fd_servidor){
     t_paquete* handshake_data = crear_paquete(HANDSHAKE);
     agregar_a_paquete(handshake_data, &modulo, sizeof(tipo_modulo));
     agregar_a_paquete(handshake_data, &PRIORIDAD, sizeof(int));
-    uint32_t longitud_path = strlen(PATH) + 1;
-    agregar_a_paquete(handshake_data, &longitud_path, sizeof(uint32_t));
-    agregar_a_paquete(handshake_data, &PATH, longitud_path);
+    int longitud_path = strlen(PATH) + 1;  // Cambiar de uint32_t a int
+    agregar_a_paquete(handshake_data, &longitud_path, sizeof(int));  // Cambiar a sizeof(int)
+    agregar_a_paquete(handshake_data, PATH, longitud_path);  // Quitar el &
     enviar_paquete(handshake_data, fd_servidor);
     destruir_paquete(handshake_data);
 }
