@@ -1,10 +1,12 @@
 #include "../include/init_master.h"
 #include "../include/conexiones.h"
+#include "../include/monitores.h"
 
 void inicializar_master(){
     inicializar_config_master();
     inicializar_logger_master();
     inicializar_conexiones_master();
+    inicializar_monitores();
 }
 
 void inicializar_logger_master(){
