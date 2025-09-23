@@ -1,19 +1,19 @@
 #ifndef PROTOCOLO_H_
 #define PROTOCOLO_H_
 
-#include<stdio.h>
-#include<stdint.h>
-#include<stdlib.h>
-#include<signal.h>
-#include<sys/socket.h>
-#include<unistd.h>
-#include<netdb.h>
-#include<commons/log.h>
-#include<commons/collections/list.h>
-#include<string.h>
-#include<assert.h>
+#include <assert.h>
+#include <commons/collections/list.h>
+#include <commons/log.h>
+#include <netdb.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
-//Modulos
+// Modulos
 typedef enum {
     QUERY_CONTROL,
     WORKER,
@@ -21,36 +21,46 @@ typedef enum {
     STORAGE
 } tipo_modulo;
 
-//Enum de operaciones
+// Enum de operaciones
 typedef enum {
-    //USO GENERAL
+    // USO GENERAL
     PAQUETE,
-    HANDSHAKE
-    //TODO
+    HANDSHAKE,
+    // STORAGE
+    HANDSHAKE_BLOCKSIZE,
+    OP_BLOCKSIZE_RESPONSE,
+    CREATE,
+    TRUNCATE,
+    WRITE,
+    READ,
+    OP_OK,
+    OP_ERROR
+    // TODO
+
 } op_code;
 
-//Estructuras
+// Estructuras
 typedef struct {
     uint32_t size;
     uint32_t offset;
-    void* stream;
+    void *stream;
 } t_buffer;
 
 typedef struct {
     op_code codigo_operacion;
-    t_buffer* buffer;
+    t_buffer *buffer;
 } t_paquete;
 
 // Funciones
-t_paquete* crear_paquete(op_code);
-void agregar_a_paquete(t_paquete*, void*, uint32_t);
-void enviar_paquete(t_paquete*, int);
-void* serializar_paquete(t_paquete*, int*);
-t_buffer* recibir_buffer_completo(int);
-t_paquete* recibir_paquete(int);
-void destruir_paquete(t_paquete*);
-void cargar_string_al_buffer(t_buffer*, char*);
-char* extraer_string_de_buffer(t_buffer*);
-int extraer_int_de_buffer(t_buffer*);
+t_paquete *crear_paquete(op_code);
+void agregar_a_paquete(t_paquete *, void *, uint32_t);
+void enviar_paquete(t_paquete *, int);
+void *serializar_paquete(t_paquete *, int *);
+t_buffer *recibir_buffer_completo(int);
+t_paquete *recibir_paquete(int);
+void destruir_paquete(t_paquete *);
+void cargar_string_al_buffer(t_buffer *, char *);
+char *extraer_string_de_buffer(t_buffer *);
+int extraer_int_de_buffer(t_buffer *);
 
 #endif
