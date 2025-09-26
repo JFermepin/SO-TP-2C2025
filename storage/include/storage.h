@@ -2,9 +2,10 @@
 #define STORAGE_H_
 
 #include "gestor_storage.h"
+#include "init_storage.h"
 
 // Variables generales
-int Q_WORKERS = 0;
+int q_workers = 0;
 
 // Logger y config
 t_log *logger_storage;
@@ -14,26 +15,9 @@ t_config *config_storage;
 char *PUERTO_ESCUCHA;
 bool FRESH_START;
 char *PUNTO_MONTAJE;
-int RETARDO_OPERACION;
-int RETARDO_ACCESO_BLOQUE;
+char *RETARDO_OPERACION;
+char *RETARDO_ACCESO_BLOQUE;
 char *LOG_LEVEL;
-
-// Variables del superblock
-int FS_SIZE;
-int BLOCK_SIZE;
-int BLOCK_COUNT;
-
-// PATHS DE USO RECURRENTE
-char *PATH_BITMAP;
-char *PATH_BLOCKS_HASH;
-char *PATH_FILES;
-char *PATH_PHYSICAL_BLOCKS;
-
-// BITMAP
-t_bitarray *bitmap;
-
-// TABLA HASH
-t_config *tabla_hash;
 
 // FDs
 int fd_storage;

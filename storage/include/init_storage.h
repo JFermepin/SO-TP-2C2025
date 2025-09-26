@@ -3,6 +3,10 @@
 
 #include "gestor_storage.h"
 
+// BLOCK Y FS
+extern int BLOCK_SIZE;
+extern int FS_SIZE;
+
 void inicializar_storage();
 void inicializar_logger_storage();
 void inicializar_config_storage();

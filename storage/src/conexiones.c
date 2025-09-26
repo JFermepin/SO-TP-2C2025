@@ -90,59 +90,130 @@ void *atender_conexion_worker(void *socket_worker) {
             enviar_paquete(respuesta, fd_worker);
             destruir_paquete(respuesta);
             break;
-        case CREATE:
-            // Deserializás nombre de archivo
-            char *nombre = extraer_string_de_buffer(paquete->buffer);
-            log_info(logger_storage, "CREATE solicitado para archivo: %s", nombre);
-            // Por ahora sólo responder OK
+        case OP_CREATE_FILE:
+            // Deserializo nombre de archivo
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+
+            log_info(logger_storage, "##%d - File Creado%s:%s", query_id, file, tag);
+            // Por ahora sólo responde OK
             enviar_codigo_operacion(fd_worker, OP_OK);
-            free(nombre);
+            free(file);
+            free(tag);
             break;
 
-        case TRUNCATE:
-            log_info(logger_storage, "TRUNCATE solicitado");
+        case OP_TRUNCATE_FILE:
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+            int tamanio = extraer_int_de_buffer(paquete->buffer);
+            log_info(logger_storage, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio);
             enviar_codigo_operacion(fd_worker, OP_OK);
-            break;
 
-        case WRITE:
-            log_info(logger_storage, "WRITE solicitado");
-            enviar_codigo_operacion(fd_worker, OP_OK);
+            free(file);
+            free(tag);
             break;
+        case OP_CREATE_TAG: {
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag_src = extraer_string_de_buffer(paquete->buffer);
+            char *tag_dest = extraer_string_de_buffer(paquete->buffer);
 
-        case READ: {
-            log_info(logger_storage, "READ solicitado");
-            // Enviar datos dummy de tamaño fijo
-            char dummy[] = "AAAAAAAA";
-            t_paquete *paquete_read = crear_paquete(OP_READ);
-            agregar_a_paquete(paquete_read, dummy, sizeof(dummy));
-            enviar_paquete(paquete_read, fd_worker);
-            destruir_paquete(paquete_read);
+            log_info(logger_storage, "##%d - Tag creado %s:%s (copia de %s)", query_id, file, tag_dest, tag_src);
+
+            // TODO CP3: copiar directorio tag_src a tag_dest y poner estado WIP
+            responder_ok(fd_worker);
+
+            free(file);
+            free(tag_src);
+            free(tag_dest);
+            break;
+        }
+        case OP_COMMIT_TAG: {
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+
+            log_info(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
+
+            // TODO CP3: cambiar metadata a COMMITED y hacer deduplicación por hash
+            responder_ok(fd_worker);
+
+            free(file);
+            free(tag);
             break;
         }
 
-        default:
-            // log_info(logger_storage, "Operación recibida: %d", paquete->codigo_operacion);
-            log_warning(logger_storage, "Operación no reconocida: %d", paquete->codigo_operacion);
+        case OP_DELETE_TAG: {
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+
+            log_info(logger_storage, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
+
+            // TODO CP3: eliminar directorio y liberar bloques si corresponde
+            responder_ok(fd_worker);
+
+            free(file);
+            free(tag);
             break;
         }
 
-        destruir_paquete(paquete);
+        case OP_WRITE_BLOCK: {
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+            int bloque_logico = extraer_int_de_buffer(paquete->buffer);
+            char *data = extraer_string_de_buffer(paquete->buffer);
+
+            log_info(logger_storage, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d",
+                     query_id, file, tag, bloque_logico);
+
+            // TODO CP3: escribir en bloque físico correspondiente
+            responder_ok(fd_worker);
+
+            free(file);
+            free(tag);
+            free(data);
+            break;
+        }
+
+        case OP_READ_BLOCK: {
+            int query_id = extraer_int_de_buffer(paquete->buffer);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+            int bloque_logico = extraer_int_de_buffer(paquete->buffer);
+
+            log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d",
+                     query_id, file, tag, bloque_logico);
+
+            char dummy[BLOCK_SIZE];
+            memset(dummy, 'A', BLOCK_SIZE);
+            enviar_buffer(fd_worker, dummy, BLOCK_SIZE);
+
+            free(file);
+            free(tag);
+            break;
+        }
+
+            destruir_paquete(paquete);
+        }
+
+        close(fd_worker);
+        q_workers--;
+        log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
+        return NULL;
     }
-
-    close(fd_worker);
-    q_workers--;
-    log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
-    return NULL;
+}
+void responder_ok(int fd) {
+    t_paquete *respuesta = crear_paquete(OP_OK);
+    enviar_paquete(respuesta, fd);
+    destruir_paquete(respuesta);
 }
 
-// void responder_ok(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_OK);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }
-
-// void responder_error(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_ERROR);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }
+void responder_error(int fd) {
+    t_paquete *respuesta = crear_paquete(OP_ERROR);
+    enviar_paquete(respuesta, fd);
+    destruir_paquete(respuesta);
+}

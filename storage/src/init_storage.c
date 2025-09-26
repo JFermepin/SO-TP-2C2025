@@ -5,9 +5,7 @@
 void inicializar_storage() {
     inicializar_config_storage();
     inicializar_logger_storage();
-    if(strcmp(FRESH_START, "Y") == 0) {
-        inicializar_estructura_fs();
-    }
+    inicializar_fs();
     inicializar_conexiones_storage();
 }
 
@@ -35,31 +33,86 @@ void inicializar_config_storage() {
     RETARDO_OPERACION = config_get_string_value(config_storage, "RETARDO_OPERACION");
     RETARDO_ACCESO_BLOQUE = config_get_string_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
-}
-void inicializar_estructura_fs() {
-    log_info(logger_storage, "FRESH_START=Y -> creando estructura de FS en %s", PUNTO_MONTAJE);
 
+    FS_SIZE = config_get_int_value(config_storage, "FS_SIZE");
+    BLOCK_SIZE = config_get_int_value(config_storage, "BLOCK_SIZE");
+}
+void inicializar_fs() {
+    if(FRESH_START) {
+        log_info(logger_storage, "FRESH_START=TRUE: se inicializa FS nuevo en %s", PUNTO_MONTAJE);
+        formatear_fs();
+    } else {
+        log_info(logger_storage, "FRESH_START=FALSE: se mantiene FS existente");
+        validar_superblock();
+    }
+}
+void formatear_fs() {
+    // Crear raíz y metadata
+    mkdir(PUNTO_MONTAJE, 0777);
     char path_metadata[256];
     snprintf(path_metadata, sizeof(path_metadata), "%s/metadata", PUNTO_MONTAJE);
-    mkdir(PUNTO_MONTAJE, 0777);
     mkdir(path_metadata, 0777);
 
     // Crear superblock.config
     char path_superblock[256];
     snprintf(path_superblock, sizeof(path_superblock), "%s/superblock.config", path_metadata);
-
     FILE *superblock = fopen(path_superblock, "w");
-    fprintf(superblock, "BLOCK_SIZE=%s\n", config_get_string_value(config_storage, "BLOCK_SIZE"));
-    fprintf(superblock, "BLOCKS=%s\n", config_get_string_value(config_storage, "BLOCKS"));
-    fprintf(superblock, "MAGIC_NUMBER=MoD\n");
+    fprintf(superblock, "FS_SIZE=%d\n", FS_SIZE);
+    fprintf(superblock, "BLOCK_SIZE=%d\n", BLOCK_SIZE);
     fclose(superblock);
 
-    // Crear directorios blocks y files
-    char path_blocks[256], path_files[256];
-    snprintf(path_blocks, sizeof(path_blocks), "%s/blocks", PUNTO_MONTAJE);
+    // Borrar estructuras viejas
+    char path_blocks[256], path_files[256], path_bitmap[256], path_hashindex[256];
+    snprintf(path_blocks, sizeof(path_blocks), "%s/physical_blocks", PUNTO_MONTAJE);
     snprintf(path_files, sizeof(path_files), "%s/files", PUNTO_MONTAJE);
-    mkdir(path_blocks, 0777);
-    mkdir(path_files, 0777);
+    snprintf(path_bitmap, sizeof(path_bitmap), "%s/bitmap.bin", path_metadata);
+    snprintf(path_hashindex, sizeof(path_hashindex), "%s/blocks_hash_index.config", path_metadata);
 
-    log_info(logger_storage, "Estructura de FS inicializada correctamente");
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd), "rm -rf %s %s %s %s", path_blocks, path_files, path_bitmap, path_hashindex);
+    system(cmd);
+
+    // Crear bitmap con bloque 0 ocupado
+    int blocks = FS_SIZE / BLOCK_SIZE;
+    int bytes_bitmap = (blocks + 7) / 8;
+    uint8_t *bits = calloc(bytes_bitmap, sizeof(uint8_t));
+    bits[0] |= 0x80;
+    FILE *bitmap = fopen(path_bitmap, "wb");
+    fwrite(bits, 1, bytes_bitmap, bitmap);
+    fclose(bitmap);
+    free(bits);
+
+    // Crear hash index vacío
+    fclose(fopen(path_hashindex, "w"));
+
+    // Crear physical_blocks y block0000.dat
+    mkdir(path_blocks, 0777);
+    char path_block0[256];
+    snprintf(path_block0, sizeof(path_block0), "%s/block%04d.dat", path_blocks, 0);
+    FILE *block0 = fopen(path_block0, "wb");
+    for(int i = 0; i < BLOCK_SIZE; i++)
+        fputc('0', block0);
+    fclose(block0);
+
+    // Crear files/initial_file/BASE/logical_blocks
+    mkdir(path_files, 0777);
+    char path_initial_base[256];
+    snprintf(path_initial_base, sizeof(path_initial_base), "%s/initial_file/BASE/logical_blocks", path_files);
+    char cmd2[512];
+    snprintf(cmd2, sizeof(cmd2), "mkdir -p %s", path_initial_base);
+    system(cmd2);
+
+    // Crear metadata.config
+    char path_metadata_config[256];
+    snprintf(path_metadata_config, sizeof(path_metadata_config), "%s/../metadata.config", path_initial_base);
+    FILE *meta = fopen(path_metadata_config, "w");
+    fprintf(meta, "TAMAÑO=%d\nBLOCKS=[0]\nESTADO=COMMITED\n", BLOCK_SIZE);
+    fclose(meta);
+
+    // Crear hardlink logical_blocks/000000.dat -> block0000.dat
+    char path_logical0[256];
+    snprintf(path_logical0, sizeof(path_logical0), "%s/000000.dat", path_initial_base);
+    link(path_block0, path_logical0);
+
+    log_info(logger_storage, "FS formateado correctamente: initial_file creado, bloque 0 ocupado");
 }
