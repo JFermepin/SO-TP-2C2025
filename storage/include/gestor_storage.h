@@ -2,34 +2,38 @@
 #define GESTOR_STORAGE_H_
 
 // Este archivo contiene las definiciones globales de Storage.
-// SOLO debe incluirse en storage.c. NO incluir en otros modulos 
+// SOLO debe incluirse en storage.c. NO incluir en otros modulos
 // para evitar problemas con el linker (multiples defs)
 
-#include <stdio.h>
-#include <stdlib.h>
+#include "../../utils/src/protocolo/protocolo.h"
+#include "../../utils/src/servidor/servidor.h"
+#include <commons/config.h>
 #include <commons/log.h>
 #include <commons/string.h>
-#include <commons/config.h>
 #include <pthread.h>
-#include "../../utils/src/servidor/servidor.h"
-#include "../../utils/src/protocolo/protocolo.h"
+#include <stdio.h>
+#include <stdlib.h>
 
-//Variables generales
+// Variables generales
 extern int q_workers;
 
-//Logger y config
-extern t_log* logger_storage;
-extern t_config* config_storage;
+// Logger y config
+extern t_log *logger_storage;
+extern t_config *config_storage;
 
-//Variables del config
-extern char* PUERTO_ESCUCHA;
+// BLOCK Y FS
+extern int BLOCK_SIZE;
+extern int FS_SIZE;
+
+// Variables del config
+extern char *PUERTO_ESCUCHA;
 extern bool FRESH_START;
-extern char* PUNTO_MONTAJE;
-extern char* RETARDO_OPERACION;
-extern char* RETARDO_ACCESO_BLOQUE;
-extern char* LOG_LEVEL;
+extern char *PUNTO_MONTAJE;
+extern char *RETARDO_OPERACION;
+extern char *RETARDO_ACCESO_BLOQUE;
+extern char *LOG_LEVEL;
 
-//FDs
+// FDs
 extern int fd_storage;
 
 #endif
