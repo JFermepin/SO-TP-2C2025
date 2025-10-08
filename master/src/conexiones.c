@@ -1,4 +1,6 @@
 #include "../include/conexiones.h"
+#include "../include/planificadores.h"
+#include "../include/atender_query.h"
 
 void inicializar_conexiones_master() {
 
@@ -35,7 +37,9 @@ void gestionar_clientes() {
 
                 int prioridad = extraer_int_de_buffer(handshake_data->buffer);
                 char *archivo_query = extraer_string_de_buffer(handshake_data->buffer);
-                log_info(logger_master, "Se conectó un Query Control. Path del archivo: %s. Prioridad: %d. Creando hilo para su conexion...", archivo_query, prioridad);
+                uint32_t nuevo_query_id = generar_query_id();
+                uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nuevo_query_id, nuevo_nivel_multiprocesamiento);
                 free(archivo_query);
 
                 // Reservar memoria para pasar el socket al hilo
@@ -94,64 +98,4 @@ void gestionar_clientes() {
             destruir_paquete(handshake_data);
         }
     }
-}
-
-void *atender_conexion_worker(void *worker_socket_ptr) {
-
-    int fd_worker = *((int *)worker_socket_ptr);
-    free(worker_socket_ptr); // Liberar la memoria del puntero
-
-    // Bucle principal para atender peticiones del Worker
-    while (1) {
-        t_paquete *paquete = recibir_paquete(fd_worker);
-
-        if (paquete == NULL) {
-            log_error(logger_master, "Error al recibir paquete de Worker o cliente desconectado");
-            break;
-        }
-
-        switch (paquete->codigo_operacion) {
-        // TODO
-        default:
-            log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
-            // log_warning(logger_master, "Operación no reconocida: %d", paquete->codigo_operacion);
-            break;
-        }
-
-        destruir_paquete(paquete);
-    }
-
-    close(fd_worker);
-    log_info(logger_master, "Conexión cerrada con Worker."); // Aca agregar el ID del Worker
-    return NULL;
-}
-
-void *atender_conexion_query_control(void *query_control_socket_ptr) {
-
-    int fd_query_control = *((int *)query_control_socket_ptr);
-    free(query_control_socket_ptr); // Liberar la master del puntero
-
-    // Bucle principal para atender peticiones del Query Control
-    while (1) {
-        t_paquete *paquete = recibir_paquete(fd_query_control);
-
-        if (paquete == NULL) {
-            log_error(logger_master, "Error al recibir paquete de Worker o cliente desconectado");
-            break;
-        }
-
-        switch (paquete->codigo_operacion) {
-        // TODO
-        default:
-            log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
-            // log_warning(logger_master, "Operación no reconocida: %d", paquete->codigo_operacion);
-            break;
-        }
-
-        destruir_paquete(paquete);
-    }
-
-    close(fd_query_control);
-    log_info(logger_master, "Conexión cerrada con Query Control.");
-    return NULL;
 }
