@@ -1,5 +1,4 @@
-#include "../include/monitores&sem.h"
-#include "../include/estructuras.h"
+#include "../include/monitores_sem.h"
 
 pthread_mutex_t mutex_contador_query; 
 pthread_mutex_t mutex_nivel_multiprogramacion;

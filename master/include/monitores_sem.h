@@ -1,8 +1,9 @@
-#ifndef MONITORESYSEM_H_
-#define MONITORESYSEM_H_
+#ifndef MONITORES_SEM_H_
+#define MONITORES_SEM_H_
 
 #include "gestor_master.h"
 #include "planificadores.h"
+#include "estructuras.h"
 
 typedef enum{
     READY,
