@@ -134,7 +134,7 @@ void *atender_conexion_query_control(void *query_control_socket_ptr) {
         t_paquete *paquete = recibir_paquete(fd_query_control);
 
         if(paquete == NULL) {
-            log_error(logger_master, "Error al recibir paquete de Worker o cliente desconectado");
+            log_error(logger_master, "Error al recibir paquete de Query Control o cliente desconectado");
             break;
         }
 
