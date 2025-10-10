@@ -1,6 +1,7 @@
 # Generated files
 lib/
 obj/
+bin/
 *.log
 
 # Eclipse files
