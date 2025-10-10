@@ -1,0 +1,35 @@
+BasedOnStyle: LLVM
+BreakBeforeBraces: Attach
+ColumnLimit: 0
+IndentWidth: 4
+Language: C
+SortIncludes: false
+SpaceBeforeParens: Never
+SpacesInParentheses: false
+UseTab: Never
+
+StatementMacros:
+  - context
+  - describe
+  - it
+  - before
+  - after
+  - end
+
+BinPackArguments: false
+BinPackParameters: false
+AlignAfterOpenBracket: DontAlign
+
+IfMacros:
+  - context
+  - describe
+  - it
+  - before
+  - after
+
+BraceWrapping:
+  AfterControlStatement: false   
+  AfterFunction: false           
+  AfterStruct: false             
+  BeforeElse: false              
+  SplitEmptyFunction: false      

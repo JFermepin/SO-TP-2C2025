@@ -33,15 +33,15 @@ void *atender_conexion_master() {
             break;
         }
 
-        switch(paquete->codigo_operacion) {
+        switch(paquete->opcode) {
         case LECTURA:
             log_info(logger_query_control, "Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>"); // TODO
         case FIN_QUERY:
             log_info(logger_query_control, "Query Finalizada - <MOTIVO>"); // TODO
             // Alguna funcion de exit para desconectar del master de manera correcta
         default:
-            log_info(logger_query_control, "Operación recibida: %d", paquete->codigo_operacion);
-            // log_warning(logger_query_control, "Operación no reconocida: %d", paquete->codigo_operacion);
+            log_info(logger_query_control, "Operación recibida: %d", paquete->opcode);
+            // log_warning(logger_query_control, "Operación no reconocida: %d", paquete->opcode);
             break;
         }
 
@@ -54,13 +54,13 @@ void *atender_conexion_master() {
 }
 
 void handshake(int fd_servidor) {
-    tipo_modulo modulo = QUERY_CONTROL;
-    t_paquete *handshake_data = crear_paquete(HANDSHAKE);
-    agregar_a_paquete(handshake_data, &modulo, sizeof(tipo_modulo));
-    agregar_a_paquete(handshake_data, &PRIORIDAD, sizeof(int));
-    uint32_t longitud_path = strlen(PATH) + 1;
-    agregar_a_paquete(handshake_data, &longitud_path, sizeof(uint32_t));
-    agregar_a_paquete(handshake_data, &PATH, longitud_path);
-    enviar_paquete(handshake_data, fd_servidor);
+    t_modulo modulo = QUERY_CONTROL;
+    t_paquete *handshake_data = crear_paquete(HANDSHAKE); // TODO: chequear error
+
+    cargar_int_al_buffer(handshake_data->buffer, (int)modulo); // TODO: chequear error
+    cargar_int_al_buffer(handshake_data->buffer, PRIORIDAD);   // TODO: chequear error
+    cargar_string_al_buffer(handshake_data->buffer, PATH);     // TODO: chequear error
+
+    enviar_paquete(handshake_data, fd_servidor); // TODO: chequear error
     destruir_paquete(handshake_data);
 }
