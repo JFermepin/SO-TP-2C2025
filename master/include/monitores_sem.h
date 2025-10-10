@@ -33,8 +33,10 @@ extern pthread_mutex_t mutex_nivel_multiprocesamiento; // Semaforo para el nivel
 // Funciones del monitor
 void inicializar_monitores();
 void inicializar_monitor();
-void monitor_push(t_monitor_cola *monitor, t_query query);
+void monitor_push(t_monitor_cola *monitor, t_query *query);
 t_query* monitor_pop(t_monitor_cola *monitor);
+t_query* buscar_y_remover_query_por_id(t_monitor_cola *monitor, uint32_t query_id);
+int monitor_size(t_monitor_cola *monitor);
 void monitor_destroy(t_monitor_cola *monitor);
 void monitor_ordenar_por_prioridad(t_monitor_cola *monitor);
 

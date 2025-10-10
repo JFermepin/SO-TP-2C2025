@@ -83,6 +83,30 @@ t_query* monitor_pop(t_monitor_cola *monitor) {
     return query;
 }
 
+t_query* buscar_y_remover_query_por_id(t_monitor_cola *monitor, uint32_t query_id) {
+    pthread_mutex_lock(monitor->mutex);
+    
+    t_query* query_encontrada = NULL;
+    
+    for (int i = 0; i < list_size(monitor->cola->lista_querys); i++) {
+        t_query* query = (t_query*)list_get(monitor->cola->lista_querys, i);
+        if (query->id == query_id) {
+            query_encontrada = (t_query*)list_remove(monitor->cola->lista_querys, i);
+            break;
+        }
+    }
+    
+    pthread_mutex_unlock(monitor->mutex);
+    return query_encontrada;
+}
+
+int monitor_size(t_monitor_cola *monitor) {
+    pthread_mutex_lock(monitor->mutex);
+    int size = list_size(monitor->cola->lista_querys);
+    pthread_mutex_unlock(monitor->mutex);
+    return size;
+}
+
 // Función de comparación para ordenar por prioridad (0 = mayor prioridad)
 bool comparar_prioridad(void* query1, void* query2) {
     t_query* q1 = (t_query*)query1;

@@ -25,8 +25,24 @@ typedef enum {
 typedef enum {
     //USO GENERAL
     PAQUETE,
-    HANDSHAKE
+    HANDSHAKE,
     //TODO
+     //WORKER -> MASTER
+    WORKER_LISTO,           // Worker está listo para recibir query
+    LECTURA_REALIZADA,      // Worker envía resultado de lectura
+    QUERY_FINALIZADA_OK,    // Worker finalizó query exitosamente
+    QUERY_FINALIZADA_ERROR, // Worker finalizó query con error
+
+     //MASTER -> WORKER
+    ASIGNAR_QUERY,          // Master asigna query al worker
+    
+    //QUERY_CONTROL -> MASTER
+    DESCONEXION_QUERY,
+
+    //MASTER -> QUERY_CONTROL
+    RESULTADO_LECTURA,      // Reenvío de lectura del worker
+    QUERY_COMPLETADA,       // Query finalizó correctamente
+    QUERY_ERROR             // Query finalizó con error
 } op_code;
 
 //Estructuras
