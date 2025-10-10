@@ -1,6 +1,7 @@
 #ifndef SERVIDOR_H_
 #define SERVIDOR_H_
 
+#include "../net_utils/net_utils.h"
 #include <arpa/inet.h>
 #include <assert.h>
 #include <commons/collections/list.h>
@@ -14,9 +15,8 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-// TODO
-int iniciar_servidor(char *, t_log *);
-int esperar_cliente(int, t_log *);
-int recibir_operacion(int, t_log *);
+int iniciar_servidor(const char *puerto, t_log *logger);
+int esperar_cliente(int socket_servidor, t_log *logger);
+int recibir_operacion(int socket_cliente, t_log *logger);
 
 #endif

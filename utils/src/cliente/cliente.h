@@ -1,16 +1,17 @@
 #ifndef CLIENTE_H_
 #define CLIENTE_H_
 
-#include<stdio.h>
-#include<stdlib.h>
-#include<signal.h>
-#include<unistd.h>
-#include<sys/socket.h>
-#include<netdb.h>
-#include<string.h>
-#include<commons/log.h>
+#include "../net_utils/net_utils.h"
+#include <commons/log.h>
+#include <errno.h>
+#include <netdb.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
-//TODO
-int crear_conexion(char*, char*, t_log*);
+int crear_conexion(const char *ip, const char *puerto, t_log *logger);
 
 #endif
