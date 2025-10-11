@@ -18,6 +18,7 @@ void gestionar_clientes() {
 
         // Recibir HANDSHAKE
         t_paquete *handshake_data;
+<<<<<<< HEAD
         handshake_data = recibir_paquete(fd_cliente);
         if(handshake_data->codigo_operacion == HANDSHAKE) {
 
@@ -26,6 +27,18 @@ void gestionar_clientes() {
             case WORKER:
 
                 int id_worker = extraer_int_de_buffer(handshake_data->buffer);
+=======
+        handshake_data = recibir_paquete(fd_cliente); // TODO: chequear error
+        if(handshake_data->opcode == HANDSHAKE) {
+
+            int tipo_cliente;
+            extraer_int_de_buffer(handshake_data->buffer, &tipo_cliente); // TODO: chequear error
+            switch(tipo_cliente) {
+            case WORKER:
+
+                int id_worker;
+                extraer_int_de_buffer(handshake_data->buffer, &id_worker); // TODO: chequear error
+>>>>>>> 2d17aa1f9ff580bdae6c10a87afd94e8bbf294a0
                 q_workers++;
                 log_info(logger_storage, "Se conectó un worker. ID: %d. Cantidad de workers conectados: %d. Creando hilo para su conexion...", id_worker, q_workers);
 
@@ -63,6 +76,7 @@ void gestionar_clientes() {
     }
 }
 
+<<<<<<< HEAD
 void *atender_conexion_worker(void *socket_worker) {
     int fd_worker = *((int *)socket_worker); //
     free(socket_worker);                     // Liberar la memoria del puntero
@@ -71,11 +85,23 @@ void *atender_conexion_worker(void *socket_worker) {
     while(1) {
         t_paquete *paquete = recibir_paquete(fd_worker);
 
+=======
+void *atender_conexion_worker(void *worker_socket_ptr) {
+
+    int fd_worker = *((int *)worker_socket_ptr);
+    free(worker_socket_ptr); // Liberar la memoria del puntero
+
+    // Bucle principal para atender peticiones del Worker
+    while(1) {
+        t_paquete *paquete = recibir_paquete(fd_worker);
+
+>>>>>>> 2d17aa1f9ff580bdae6c10a87afd94e8bbf294a0
         if(paquete == NULL) {
             log_error(logger_storage, "Error al recibir paquete de Worker o cliente desconectado");
             break;
         }
 
+<<<<<<< HEAD
         switch(paquete->codigo_operacion) {
         // TODO
         case HANDSHAKE_BLOCKSIZE: {
@@ -209,6 +235,23 @@ void *atender_conexion_worker(void *socket_worker) {
             return NULL;
         }
     }
+=======
+        switch(paquete->opcode) {
+        // TODO
+        default:
+            log_info(logger_storage, "Operación recibida: %d", paquete->opcode);
+            // log_warning(logger_storage, "Operación no reconocida: %d", paquete->opcode);
+            break;
+        }
+
+        destruir_paquete(paquete);
+    }
+
+    close(fd_worker);
+    q_workers--;
+    log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
+    return NULL;
+>>>>>>> 2d17aa1f9ff580bdae6c10a87afd94e8bbf294a0
 }
 void responder_ok(int fd) {
     t_paquete *respuesta = crear_paquete(OP_OK);
