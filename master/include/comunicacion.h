@@ -15,6 +15,6 @@ void notificar_query_finalizada_error(uint32_t query_id);
 
 // Utilidades de paquetes
 t_paquete* crear_paquete_query(uint32_t query_id, uint32_t pc, char* path_archivo);
-t_paquete* crear_paquete_resultado(op_code operacion, uint32_t query_id, void* datos);
+t_paquete* crear_paquete_resultado(t_opcode operacion, uint32_t query_id, void* datos);
 
 #endif

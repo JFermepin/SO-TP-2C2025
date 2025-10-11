@@ -7,12 +7,10 @@ void enviar_query_a_worker(t_worker* worker, t_query* query) {
     
     // Crear paquete 
     t_paquete* paquete = crear_paquete(ENVIAR_QUERY);
-    agregar_a_paquete(paquete, &(query->id), sizeof(uint32_t));
-    agregar_a_paquete(paquete, &(query->pc), sizeof(uint32_t));
-    uint32_t path_length = string_length(query->path_archivo) + 1;
-    agregar_a_paquete(paquete, &path_length, sizeof(uint32_t));
-    agregar_a_paquete(paquete, query->path_archivo, path_length);
-    log_trace(logger_master, "Agregado path: %s (length: %d)", query->path_archivo, path_length);
+    cargar_int_al_buffer(paquete->buffer, query->id);
+    cargar_int_al_buffer(paquete->buffer, query->pc);
+    cargar_string_al_buffer(paquete->buffer, query->path_archivo);
+    log_trace(logger_master, "Agregado path: %s ", query->path_archivo);
     
     // Enviar paquete al worker
     enviar_paquete(paquete, worker->fd_worker);
@@ -30,7 +28,7 @@ void notificar_query_finalizada_error(uint32_t query_id) {
         query = buscar_query_por_id_en_cola(&cola_exit, query_id);
     }  
     t_paquete* paquete = crear_paquete(QUERY_ERROR);
-    agregar_a_paquete(paquete, &query_id, sizeof(uint32_t));
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);   
     enviar_paquete(paquete, query->fd_query_control);
     destruir_paquete(paquete);
 }

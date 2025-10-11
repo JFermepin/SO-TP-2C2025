@@ -20,7 +20,7 @@ void *atender_conexion_worker(void *worker_ptr) {
             break;
         }
 
-        switch (paquete->codigo_operacion) {   
+        switch (paquete->opcode) {   
         case LECTURA_REALIZADA:
             enviar_lectura_a_query_control(worker->query_actual_id, paquete);
             log_info(logger_master, "## Se envia un mensaje de lectura de la Query %d en el Worker %d", worker->query_actual_id, worker->worker_id);
@@ -34,7 +34,7 @@ void *atender_conexion_worker(void *worker_ptr) {
             procesar_query_desalojada(worker, paquete);
             break;
         default:
-            log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
+            log_info(logger_master, "Operación recibida: %d", paquete->opcode);
             // log_warning(logger_master, "Operación no reconocida: %d", paquete->codigo_operacion);
             break;
         }

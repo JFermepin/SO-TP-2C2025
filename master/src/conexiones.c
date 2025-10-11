@@ -6,38 +6,34 @@
 
 void inicializar_conexiones_master() {
 
-    // Iniciamos el servidor
     fd_master = iniciar_servidor(PUERTO_ESCUCHA, logger_master);
-    if (fd_master == -1) {
+    if(fd_master == -1) {
         log_error(logger_master, "No se pudo iniciar el servidor. Cerrando...");
-        exit(EXIT_FAILURE); // cambiar a un return -1
+        exit(EXIT_FAILURE); // TODO: cambiar a un return -1
     }
 
     log_info(logger_master, "Aguardando clientes...");
 
-    // Gestionamos las conexiones
     gestionar_clientes();
 }
 
 void gestionar_clientes() {
 
-    while (1) {
-        // Esperamos a un cliente
+    while(1) {
         int fd_cliente = esperar_cliente(fd_master, logger_master);
 
-        // Recibir HANDSHAKE
         t_paquete *handshake_data;
-        handshake_data = recibir_paquete(fd_cliente);
-        // agregar chequeo de NULL
+        handshake_data = recibir_paquete(fd_cliente); // TODO: chequear error
 
-        if (handshake_data->codigo_operacion == HANDSHAKE) {
+        if(handshake_data->opcode == HANDSHAKE) {
 
-            // pasar deserializacion a funcion aparte???
-            int tipo_cliente = extraer_int_de_buffer(handshake_data->buffer);
-            switch (tipo_cliente) {
+            // TODO: pasar deserializacion a funcion aparte??? deserializar todo junto y dejarlo en un struct??? analizar viabilidad
+            int tipo_cliente;
+            extraer_int_de_buffer(handshake_data->buffer, &tipo_cliente); // TODO: chequear error
+            switch(tipo_cliente) {
             case QUERY_CONTROL:
-
-                int prioridad = extraer_int_de_buffer(handshake_data->buffer);
+                int prioridad;
+                extraer_int_de_buffer(handshake_data->buffer, &prioridad);
                 char *archivo_query = extraer_string_de_buffer(handshake_data->buffer);
                 //CREACION DE QUERY
                 t_query* nueva_query = malloc(sizeof(t_query));
@@ -74,7 +70,8 @@ void gestionar_clientes() {
 
             case WORKER:
 
-                int id = extraer_int_de_buffer(handshake_data->buffer);
+                int id;
+                extraer_int_de_buffer(handshake_data->buffer, &id);
                 uint32_t nuevo_nivel_multiprocesamiento_worker = aumentarNivelMultiprocesamiento();
                 log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, nuevo_nivel_multiprocesamiento_worker);
 
