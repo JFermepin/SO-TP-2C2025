@@ -11,6 +11,7 @@
 #include <commons/log.h>
 #include <commons/string.h>
 #include <commons/config.h>
+#include <commons/collections/list.h>
 #include <pthread.h>
 #include "../../utils/src/servidor/servidor.h"
 #include "../../utils/src/protocolo/protocolo.h"
