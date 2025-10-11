@@ -245,7 +245,7 @@ int extraer_int_de_buffer(t_buffer *buffer, int *out_value) {
 
     return 0;
 }
-void enviar_codigo_operacion(int socket, op_code codigo) {
+void enviar_codigo_operacion(int socket, t_opcode codigo) {
     t_paquete *paquete = crear_paquete(codigo);
     enviar_paquete(paquete, socket);
     destruir_paquete(paquete);

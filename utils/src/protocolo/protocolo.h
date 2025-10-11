@@ -50,9 +50,6 @@ typedef enum {
     // QUERY_CONTROL
     LECTURA,
     FIN_QUERY,
-    // WORKER -> MASTER
-    LECTURA_REALIZADA,   // Worker envía resultado de lectura
-    QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
 
     QUERY_DESALOJADA,
     // MASTER -> WORKER
@@ -88,5 +85,8 @@ int cargar_string_al_buffer(t_buffer *buffer, const char *string);
 char *extraer_string_de_buffer(t_buffer *buffer);
 int cargar_int_al_buffer(t_buffer *buffer, int value);
 int extraer_int_de_buffer(t_buffer *buffer, int *out_value);
+
+void enviar_codigo_operacion(int socket, t_opcode codigo);
+void enviar_buffer(int socket, void *data, int size);
 
 #endif
