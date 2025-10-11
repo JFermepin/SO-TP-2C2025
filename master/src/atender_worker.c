@@ -1,12 +1,14 @@
 #include "../include/atender_worker.h"
 #include "../include/estructuras.h"
 #include "../include/monitores_sem.h"
+#include "../include/atender_query.h"
+#include "../include/comunicacion.h"
+#include "../include/planificadores.h"
 
 void *atender_conexion_worker(void *worker_ptr) {
 
     t_worker *worker = (t_worker*)worker_ptr;
     int fd_worker = worker -> fd_worker;
-
     // Intentar asignar query inmediatamente si hay alguna esperando
     asignar_query_a_worker_disponible();
     // Bucle principal para atender peticiones del Worker
@@ -18,25 +20,18 @@ void *atender_conexion_worker(void *worker_ptr) {
             break;
         }
 
-        switch (paquete->codigo_operacion) {
-        case WORKER_LISTO:
-            // Worker está listo para recibir una nueva query
-            procesar_worker_listo(worker);
-            break;
-            
+        switch (paquete->codigo_operacion) {   
         case LECTURA_REALIZADA:
-            // Worker envía resultado de una lectura
-            procesar_lectura_worker(worker, paquete);
+            enviar_lectura_a_query_control(worker->query_actual_id, paquete);
+            log_info(logger_master, "## Se envia un mensaje de lectura de la Query %d en el Worker %d", worker->query_actual_id, worker->worker_id);
             break;
-            
         case QUERY_FINALIZADA_OK:
-            // Worker terminó la query exitosamente
-            procesar_query_finalizada_ok(worker, paquete);
+            finalizar_query_en_worker(worker->worker_id);
+            log_info(logger_master, "## Se termino la Query %d en el Worker %d", worker->query_actual_id, worker->worker_id);
+            notificar_query_finalizada_ok(worker->query_actual_id);
             break;
-            
-        case QUERY_FINALIZADA_ERROR:
-            // Worker terminó la query con error
-            procesar_query_finalizada_error(worker, paquete);
+        case QUERY_DESALOJADA:
+            procesar_query_desalojada(worker, paquete);
             break;
         default:
             log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
@@ -48,9 +43,7 @@ void *atender_conexion_worker(void *worker_ptr) {
     }
     // Worker se desconectó - manejar query en ejecución si existe
     eliminar_worker(worker);
-
     close(fd_worker);
-    log_info(logger_master, "Conexión cerrada con Worker."); // Aca agregar el ID del Worker
     return NULL;
 }
 
@@ -78,20 +71,18 @@ void eliminar_worker(t_worker* worker) {
                 temporal_destroy(query_interrumpida->tiempo_fin_ejecucion);
             }
             query_interrumpida->tiempo_fin_ejecucion = temporal_create();
-            
             // Mover a cola EXIT (aunque sea con error)
             monitor_push(&cola_exit, query_interrumpida);
             
             log_error(logger_master, "Query %d movida a EXIT por desconexión del Worker %d", 
                      query_id, worker->worker_id);
-            
-            // TODO: Notificar error al Query Control
-            // notificar_query_error(query_id, "Worker desconectado durante ejecución");
+
+            notificar_query_finalizada_error(query_id);
         } else {
             log_error(logger_master, "No se encontró Query %d en cola EXEC para Worker %d", 
                      query_id, worker->worker_id);
         }
-        
+        log_info(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker->worker_id);
         // Decrementar nivel de multiprocesamiento
         disminuirNivelMultiprocesamiento();
     }
@@ -123,28 +114,6 @@ void eliminar_worker(t_worker* worker) {
              worker->worker_id, list_size(workers_conectados));
 }
 
-void notificar_query_error(uint32_t query_id, char* mensaje_error) {
-    // Buscar query (puede estar en EXEC o EXIT)
-    t_query* query = buscar_query_por_id_en_cola(&cola_exec, query_id);
-    if (query == NULL) {
-        query = buscar_query_por_id_en_cola(&cola_exit, query_id);
-    }
-    
-    if (query == NULL) {
-        log_error(logger_master, "No se encontró Query %d para notificar error", query_id);
-        return;
-    }
-    
-    t_paquete* paquete = crear_paquete(QUERY_ERROR);
-    agregar_a_paquete(paquete, &query_id, sizeof(uint32_t));
-    
-    uint32_t mensaje_length = strlen(mensaje_error) + 1;
-    agregar_a_paquete(paquete, &mensaje_length, sizeof(uint32_t));
-    agregar_a_paquete(paquete, mensaje_error, mensaje_length);
-    
-    enviar_paquete(paquete, query->fd_query_control);
-    destruir_paquete(paquete);
-    
-    log_error(logger_master, "Query Control notificado: Query %d falló - %s", query_id, mensaje_error);
-}
+
+
 

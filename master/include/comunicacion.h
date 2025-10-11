@@ -1,0 +1,20 @@
+#ifndef COMUNICACION_H_
+#define COMUNICACION_H_
+
+#include "gestor_master.h"
+#include "estructuras.h"
+
+// Comunicación Master → Worker
+void enviar_query_a_worker(t_worker* worker, t_query* query);
+void enviar_desalojo_a_worker(t_worker* worker, uint32_t query_id);
+
+// Comunicación Master → Query Control
+void enviar_lectura_a_query_control(uint32_t query_id, t_paquete* lectura);
+void notificar_query_finalizada_ok(uint32_t query_id);
+void notificar_query_finalizada_error(uint32_t query_id);
+
+// Utilidades de paquetes
+t_paquete* crear_paquete_query(uint32_t query_id, uint32_t pc, char* path_archivo);
+t_paquete* crear_paquete_resultado(op_code operacion, uint32_t query_id, void* datos);
+
+#endif

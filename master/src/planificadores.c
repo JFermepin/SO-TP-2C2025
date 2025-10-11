@@ -8,22 +8,38 @@ uint32_t nivel_multiprocesamiento = 0;
 
 t_list* workers_conectados;
 
-void* iniciar_planificador(void* arg) {
-    log_trace(logger_master, "Hilo planificador iniciado");
+// ============ HILO PLANIFICADOR SIN ESPERA ACTIVA ============
+
+void* hilo_planificador(void* arg) {
+    log_info(logger_master, "Hilo planificador iniciado - esperando eventos");
     
     while (true) {
-        // Verificar si hay queries esperando y workers disponibles
+        log_trace(logger_master, "Planificador esperando nueva query o worker disponible...");
+        
+        // Esperar hasta que haya al menos una query pendiente
+        sem_wait(contador_queries_pendientes);
+        
+        // Esperar hasta que haya al menos un worker disponible  
+        sem_wait(contador_workers_disponibles);
+        
+        log_debug(logger_master, "Planificador activado - hay query y worker disponibles");
+        
+        // Verificar que realmente hay queries y workers
         if (monitor_size(&cola_ready) > 0) {
-            asignar_query_a_worker_disponible();
+            t_worker* worker = buscar_worker_disponible();
+            if (worker != NULL) {
+                log_info(logger_master, "Planificador asignando query a worker disponible");
+                asignar_query_a_worker_disponible();
+            } else {
+                // No hay worker realmente disponible, volver a señalar
+                log_warning(logger_master, "Falsa alarma - no hay worker disponible");
+                sem_post(contador_queries_pendientes); // Devolver señal
+            }
+        } else {
+            // No hay queries realmente disponibles, volver a señalar
+            log_warning(logger_master, "Falsa alarma - no hay queries disponibles");
+            sem_post(contador_workers_disponibles); // Devolver señal
         }
-        
-        // Verificar aging (para algoritmo de prioridades)
-        if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
-            aplicar_aging_si_corresponde();
-        }
-        
-        // Dormir un poco para no consumir CPU innecesariamente
-        usleep(100000); // 100ms
     }
     
     return NULL;
@@ -80,6 +96,9 @@ void encolar_query_fifo(t_query* query) {
     log_info(logger_master, "Query %d encolada en READY (FIFO). Total en cola: %d", 
              query->id, monitor_size(&cola_ready));
     
+    // Señalar que hay query disponible
+    sem_post(contador_queries_pendientes);
+    
     // Intentar asignar inmediatamente si hay worker disponible
     asignar_query_a_worker_disponible();
 }
@@ -91,6 +110,9 @@ void encolar_query_prioridades(t_query* query) {
     
     // Ordenar por prioridad después de agregar
     monitor_ordenar_por_prioridad(&cola_ready);
+    
+    // Señalar que hay query disponible
+    sem_post(contador_queries_pendientes);
     
     log_info(logger_master, "Query %d encolada en READY (PRIORIDADES). Total en cola: %d", 
              query->id, monitor_size(&cola_ready));
@@ -187,10 +209,11 @@ void ejecutar_query_en_worker(t_worker* worker, t_query* query) {
     // Mover query a cola EXEC
     monitor_push(&cola_exec, query);
     
-    log_info(logger_master, "Query %d ejecutándose en Worker %d", query->id, worker->worker_id);
+    log_info(logger_master, "Enviando Query %d al Worker %d (PC: %d, archivo: %s)", 
+             query->id, worker->worker_id, query->pc, query->path_archivo);
     
-    // TODO: Enviar query al worker
-    // enviar_query_a_worker(worker, query);
+    // Enviar query al worker
+    enviar_query_a_worker(worker, query);
 }
 
 void finalizar_query_en_worker(int worker_id) {
@@ -208,44 +231,87 @@ void finalizar_query_en_worker(int worker_id) {
     }
     
     uint32_t query_id = worker->query_actual_id;
-    log_trace(logger_master, "Finalizando Query %d del Worker %d", query_id, worker_id);
-    
-    // Buscar y remover la query de la cola EXEC
     t_query* query_finalizada = buscar_y_remover_query_por_id(&cola_exec, query_id);
     
     if (query_finalizada == NULL) {
         log_error(logger_master, "No se encontró la Query %d en cola EXEC", query_id);
         return;
     }
-    
     // Establecer timestamp de finalización
     if (query_finalizada->tiempo_fin_ejecucion != NULL) {
         temporal_destroy(query_finalizada->tiempo_fin_ejecucion);
     }
     query_finalizada->tiempo_fin_ejecucion = temporal_create();
-    
     // Mover query a cola EXIT
     monitor_push(&cola_exit, query_finalizada);
+    // Liberar el worker (ya lo tenemos declarado arriba)
+    worker->ocupado = false;
+    worker->query_actual_id = 0;
+    worker->prioridad_query_actual = 0;
     
-    // Liberar el worker
-    t_worker* worker = buscar_worker_por_id(worker_id);
-    if (worker != NULL) {
-        worker->ocupado = false;
-        worker->query_actual_id = 0;
-        worker->prioridad_query_actual = 0;
+    // Señalar que hay un worker disponible
+    sem_post(contador_workers_disponibles);
+    
+     // TODO: Notificar al Query Control que la query finalizó
+    // notificar_finalizacion_query_control(query_finalizada);
+}
+
+// Función temporal para aging (implementar después)
+void aplicar_aging_si_corresponde() {
+    // TODO: Implementar aging para algoritmo de prioridades
+}
+
+// Buscar worker que se pueda desalojar (menor prioridad)
+t_worker* buscar_worker_para_desalojar(int prioridad_nueva_query) {
+    t_worker* candidato = NULL;
+    int menor_prioridad = prioridad_nueva_query; // Solo desalojar si tiene menor prioridad
+    
+    for (int i = 0; i < list_size(workers_conectados); i++) {
+        t_worker* worker = (t_worker*)list_get(workers_conectados, i);
+        if (worker->ocupado && worker->prioridad_query_actual > menor_prioridad) {
+            menor_prioridad = worker->prioridad_query_actual;
+            candidato = worker;
+        }
     }
     
-    // Calcular tiempo de ejecución para logging
-    long tiempo_ejecucion = temporal_gettime(query_finalizada->tiempo_fin_ejecucion) - 
-                           temporal_gettime(query_finalizada->tiempo_inicio_ejecucion);
-    
-    log_trace(logger_master, "Query %d finalizada correctamente. Tiempo de ejecución: %ld ms", 
-             query_id, tiempo_ejecucion);
-    
-    // TODO: Notificar al Query Control que la query finalizó
-    // notificar_finalizacion_query_control(query_finalizada);
-    // Intentar asignar siguiente query
-    asignar_query_a_worker_disponible();
-    // Decrementar nivel de multiprocesamiento
-    disminuirNivelMultiprocesamiento();
+    return candidato;
 }
+
+// Desalojar worker (mover query de EXEC a READY)
+void desalojar_worker(t_worker* worker) {
+    // Buscar la query en EXEC
+    t_query* query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
+    
+    if (query_desalojada != NULL) {
+        query_desalojada->fue_desalojada = true;
+        
+        // Volver a encolar en READY
+        monitor_push(&cola_ready, query_desalojada);
+        
+        // Señalar que hay query disponible
+        sem_post(contador_queries_pendientes);
+        if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+            monitor_ordenar_por_prioridad(&cola_ready);
+        }
+        
+        log_info(logger_master, "Query %d desalojada del Worker %d", 
+                 worker->query_actual_id, worker->worker_id);
+    }
+    
+    // Liberar worker
+    worker->ocupado = false;
+    worker->query_actual_id = 0;
+    worker->prioridad_query_actual = 0;
+}
+
+// Procesar query desalojada desde worker
+void procesar_query_desalojada(t_worker* worker, t_paquete* paquete) {
+    log_info(logger_master, "Query %d desalojada del Worker %d", worker->query_actual_id, worker->worker_id);
+    
+    // Desalojar el worker (mover query de EXEC a READY)
+    desalojar_worker(worker);
+    
+    // El worker queda disponible pero la query vuelve a READY
+    // Ya se envió señal en desalojar_worker()
+}
+

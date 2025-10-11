@@ -2,6 +2,7 @@
 #include "../include/planificadores.h"
 #include "../include/atender_query.h"
 #include "../include/estructuras.h"
+#include "../include/monitores_sem.h"
 
 void inicializar_conexiones_master() {
 
@@ -61,8 +62,8 @@ void gestionar_clientes() {
                 // create detached thread??
                 if (pthread_create(&query_control_tid, NULL, atender_conexion_query_control, nueva_query) != 0) {
                     log_error(logger_master, "Error creando el hilo para Query Control");
-                    //free(nueva_query->path_archivo);
-                    //free(nueva_query);
+                    free(nueva_query->path_archivo);
+                    free(nueva_query);
                     close(fd_cliente);
                     exit(EXIT_FAILURE);
                 }
@@ -74,7 +75,8 @@ void gestionar_clientes() {
             case WORKER:
 
                 int id = extraer_int_de_buffer(handshake_data->buffer);
-                log_info(logger_master, "Se conectó un worker. ID: %d. Creando hilo para su conexion...", id);
+                uint32_t nuevo_nivel_multiprocesamiento_worker = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, nuevo_nivel_multiprocesamiento_worker);
 
                 t_worker* nuevo_worker = malloc(sizeof(t_worker));
                 nuevo_worker -> worker_id = id;
@@ -82,12 +84,16 @@ void gestionar_clientes() {
                 nuevo_worker -> ocupado = false;
                 nuevo_worker -> query_actual_id = -1;
                 nuevo_worker -> prioridad_query_actual = -1;
+                list_add(workers_conectados, nuevo_worker);
+                
+                // Señalar que hay un worker disponible
+                sem_post(contador_workers_disponibles);
 
                 pthread_t worker_tid;
                 // create detached thread??
                 if (pthread_create(&worker_tid, NULL, atender_conexion_worker, nuevo_worker) != 0) {
                     log_error(logger_master, "Error creando el hilo para Worker");
-                    //free(nuevo_worker);
+                    free(nuevo_worker);
                     close(fd_cliente);
                     exit(EXIT_FAILURE);
                 }

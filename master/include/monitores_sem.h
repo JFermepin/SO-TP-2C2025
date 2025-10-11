@@ -4,6 +4,7 @@
 #include "gestor_master.h"
 #include "planificadores.h"
 #include "estructuras.h"
+#include <semaphore.h>
 
 typedef enum{
     READY,
@@ -26,6 +27,11 @@ extern t_monitor_cola cola_ready;
 extern t_monitor_cola cola_exec;
 extern t_monitor_cola cola_exit;
 
+// Semáforos contadores para planificación
+extern sem_t* contador_replanificacion; // Semaforo para controlar replanificación
+extern sem_t* contador_queries_pendientes; // Nueva query disponible para planificar
+extern sem_t* contador_workers_disponibles; // Worker libre disponible
+
 extern pthread_mutex_t mutex_contador_query;  // Semaforo para el contador
 extern pthread_mutex_t mutex_nivel_multiprogramacion; // Semaforo para el nivel de multiprogramacion
 extern pthread_mutex_t mutex_nivel_multiprocesamiento; // Semaforo para el nivel de multiprocesamiento
@@ -36,12 +42,14 @@ void inicializar_monitor();
 void monitor_push(t_monitor_cola *monitor, t_query *query);
 t_query* monitor_pop(t_monitor_cola *monitor);
 t_query* buscar_y_remover_query_por_id(t_monitor_cola *monitor, uint32_t query_id);
+t_query* buscar_query_por_id_en_cola(t_monitor_cola *monitor, uint32_t query_id);
 int monitor_size(t_monitor_cola *monitor);
 void monitor_destroy(t_monitor_cola *monitor);
 void monitor_ordenar_por_prioridad(t_monitor_cola *monitor);
 
 //Semaforos
 void inicializar_semaforos();
+void destruir_semaforos_planificacion();
 
 // Funciones variables globales
 uint32_t aumentarNivelMultiprogramacion();

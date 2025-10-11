@@ -6,5 +6,6 @@
 void inicializar_master();
 void inicializar_logger_master();
 void inicializar_config_master();
+void inicializar_hilo_planificador();
 
 #endif

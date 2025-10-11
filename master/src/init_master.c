@@ -8,6 +8,7 @@ void inicializar_master(){
     inicializar_logger_master();
     inicializar_semaforos();
     inicializar_monitores();
+    inicializar_hilo_planificador();
 }
 
 void inicializar_logger_master(){
@@ -34,4 +35,16 @@ void inicializar_config_master(){
     TIEMPO_AGING = config_get_string_value(config_master, "TIEMPO_AGING");
     LOG_LEVEL = config_get_string_value(config_master, "LOG_LEVEL");    
 
+}
+
+void inicializar_hilo_planificador() {
+    pthread_t tid_planificador;
+    
+    if (pthread_create(&tid_planificador, NULL, hilo_planificador, NULL) != 0) {
+        log_error(logger_master, "Error creando el hilo planificador");
+        exit(EXIT_FAILURE);
+    }
+    
+    pthread_detach(tid_planificador);
+    log_info(logger_master, "Hilo planificador creado e iniciado");
 }

@@ -27,18 +27,14 @@ typedef enum {
     PAQUETE,
     HANDSHAKE,
     //TODO
-     //WORKER -> MASTER
-    WORKER_LISTO,           // Worker está listo para recibir query
+     //WORKER -> MASTER     
     LECTURA_REALIZADA,      // Worker envía resultado de lectura
     QUERY_FINALIZADA_OK,    // Worker finalizó query exitosamente
-    QUERY_FINALIZADA_ERROR, // Worker finalizó query con error
-
+    QUERY_DESALOJADA,
      //MASTER -> WORKER
-    ASIGNAR_QUERY,          // Master asigna query al worker
-    
+    ENVIAR_QUERY,          // Master asigna query al worker
+    DESALOJAR_QUERY,
     //QUERY_CONTROL -> MASTER
-    DESCONEXION_QUERY,
-
     //MASTER -> QUERY_CONTROL
     RESULTADO_LECTURA,      // Reenvío de lectura del worker
     QUERY_COMPLETADA,       // Query finalizó correctamente
