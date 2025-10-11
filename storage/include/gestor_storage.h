@@ -24,6 +24,10 @@ extern t_config *config_storage;
 // BLOCK Y FS
 extern int BLOCK_SIZE;
 extern int FS_SIZE;
+void leer_superblock(void);
+void validar_superblock(void);
+void formatear_fs(void);
+void inicializar_fs(void);
 
 // Variables del config
 extern char *PUERTO_ESCUCHA;

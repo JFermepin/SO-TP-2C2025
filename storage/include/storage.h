@@ -18,7 +18,9 @@ char *PUNTO_MONTAJE;
 char *RETARDO_OPERACION;
 char *RETARDO_ACCESO_BLOQUE;
 char *LOG_LEVEL;
-
+// variables del superblock
+int BLOCK_SIZE;
+int FS_SIZE;
 // FDs
 int fd_storage;
 

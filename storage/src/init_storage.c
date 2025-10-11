@@ -2,9 +2,13 @@
 #include "../include/conexiones.h"
 #include "../include/file_system.h"
 
+// int BLOCK_SIZE = 0;
+// int FS_SIZE = 0;
+
 void inicializar_storage() {
     inicializar_config_storage();
     inicializar_logger_storage();
+    leer_superblock();
     inicializar_fs();
     inicializar_conexiones_storage(); // inicia el servidor y espera los workers
 }
@@ -22,6 +26,7 @@ void inicializar_logger_storage() {
 void inicializar_config_storage() {
     // Creacion de config
     config_storage = config_create("storage.config");
+
     if(config_storage == NULL) {
         perror("Error en la creacion del config.");
         abort();
@@ -34,8 +39,8 @@ void inicializar_config_storage() {
     RETARDO_ACCESO_BLOQUE = config_get_string_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
 
-    FS_SIZE = config_get_int_value(config_storage, "FS_SIZE");
-    BLOCK_SIZE = config_get_int_value(config_storage, "BLOCK_SIZE");
+    // FS_SIZE = config_get_int_value(config_storage, "FS_SIZE");
+    // BLOCK_SIZE = config_get_int_value(config_storage, "BLOCK_SIZE");
 }
 void inicializar_fs() {
     if(FRESH_START) {
@@ -52,14 +57,6 @@ void formatear_fs() {
     char path_metadata[512];
     snprintf(path_metadata, sizeof(path_metadata), "%s/metadata", PUNTO_MONTAJE);
     mkdir(path_metadata, 0777);
-
-    // Crear superblock.config
-    char path_superblock[512];
-    snprintf(path_superblock, sizeof(path_superblock), "%s/superblock.config", path_metadata);
-    FILE *superblock = fopen(path_superblock, "w");
-    fprintf(superblock, "FS_SIZE=%d\n", FS_SIZE);
-    fprintf(superblock, "BLOCK_SIZE=%d\n", BLOCK_SIZE);
-    fclose(superblock);
 
     // Borrar estructuras viejas
     char path_blocks[512], path_files[512], path_bitmap[512], path_hashindex[512];
@@ -115,4 +112,62 @@ void formatear_fs() {
     link(path_block0, path_logical0);
 
     log_info(logger_storage, "FS formateado correctamente: initial_file creado, bloque 0 ocupado");
+}
+void validar_superblock() {
+    char path_superblock[256];
+    snprintf(path_superblock, sizeof(path_superblock), "%s/metadata/superblock.config", PUNTO_MONTAJE);
+
+    if(access(path_superblock, F_OK) != 0) { // verifica si existe el archivo
+        log_error(logger_storage, "El archivo superblock.config no existe en %s", path_superblock);
+        exit(EXIT_FAILURE);
+    }
+
+    t_config *superblock_config = config_create(path_superblock);
+    if(superblock_config == NULL) {
+        log_error(logger_storage, "Error al leer el superblock.config");
+        exit(EXIT_FAILURE);
+    }
+
+    FS_SIZE = config_get_int_value(superblock_config, "FS_SIZE");
+    BLOCK_SIZE = config_get_int_value(superblock_config, "BLOCK_SIZE");
+
+    log_info(logger_storage, "Superblock validado correctamente");
+    log_info(logger_storage, "FS_SIZE=%d, BLOCK_SIZE=%d", FS_SIZE, BLOCK_SIZE);
+
+    config_destroy(superblock_config);
+}
+void leer_superblock() {
+    char path_superblock[512];
+    snprintf(path_superblock, sizeof(path_superblock), "%s/superblock.config", PUNTO_MONTAJE);
+
+    // Si no existe, creamos con valores por defecto
+    if(access(path_superblock, F_OK) != 0) {
+        log_warning(logger_storage, "No existe superblock.config en %s, creando uno nuevo por defecto...", path_superblock);
+
+        mkdir(PUNTO_MONTAJE, 0777); // crear raíz si no existe
+
+        FILE *superblock = fopen(path_superblock, "w");
+        if(superblock == NULL) {
+            log_error(logger_storage, "Error al crear superblock.config en %s", path_superblock);
+            exit(EXIT_FAILURE);
+        }
+
+        fprintf(superblock, "FS_SIZE=4096\n");
+        fprintf(superblock, "BLOCK_SIZE=128\n");
+        fclose(superblock);
+
+        log_info(logger_storage, "Superblock creado con valores por defecto (FS_SIZE=4096, BLOCK_SIZE=128)");
+    }
+
+       t_config *superblock_cfg = config_create(path_superblock);
+    if(superblock_cfg == NULL) {
+        log_error(logger_storage, "Error al leer el archivo superblock.config");
+        exit(EXIT_FAILURE);
+    }
+
+    FS_SIZE = config_get_int_value(superblock_cfg, "FS_SIZE");
+    BLOCK_SIZE = config_get_int_value(superblock_cfg, "BLOCK_SIZE");
+
+    log_info(logger_storage, "Superblock cargado correctamente: FS_SIZE=%d, BLOCK_SIZE=%d", FS_SIZE, BLOCK_SIZE);
+    config_destroy(superblock_cfg);
 }
