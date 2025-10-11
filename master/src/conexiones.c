@@ -84,7 +84,10 @@ void gestionar_clientes() {
                 nuevo_worker -> ocupado = false;
                 nuevo_worker -> query_actual_id = -1;
                 nuevo_worker -> prioridad_query_actual = -1;
+                
+                pthread_mutex_lock(&mutex_workers_conectados);
                 list_add(workers_conectados, nuevo_worker);
+                pthread_mutex_unlock(&mutex_workers_conectados);
                 
                 // Señalar que hay un worker disponible
                 sem_post(contador_workers_disponibles);

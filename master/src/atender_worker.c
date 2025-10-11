@@ -88,6 +88,8 @@ void eliminar_worker(t_worker* worker) {
     }
     // Buscar y remover worker de la lista de workers conectados
     bool worker_encontrado = false;
+    
+    pthread_mutex_lock(&mutex_workers_conectados);
     for (int i = 0; i < list_size(workers_conectados); i++) {
         t_worker* w = (t_worker*)list_get(workers_conectados, i);
         if (w->worker_id == worker->worker_id) {
@@ -98,6 +100,8 @@ void eliminar_worker(t_worker* worker) {
             break;
         }
     }
+    pthread_mutex_unlock(&mutex_workers_conectados);
+    
     if (!worker_encontrado) {
         log_warning(logger_master, "Worker %d no se encontró en la lista de workers conectados", 
                    worker->worker_id);
@@ -108,10 +112,16 @@ void eliminar_worker(t_worker* worker) {
         log_debug(logger_master, "Socket cerrado para Worker %d", worker->worker_id);
     }
     // Liberar memoria del worker
+    int worker_id_temp = worker->worker_id; // Guardar ID antes de liberar
     free(worker);
     
+    // Obtener tamaño de lista de forma thread-safe para log
+    pthread_mutex_lock(&mutex_workers_conectados);
+    int workers_activos = list_size(workers_conectados);
+    pthread_mutex_unlock(&mutex_workers_conectados);
+    
     log_trace(logger_master, "Worker %d eliminado completamente. Workers activos: %d", 
-             worker->worker_id, list_size(workers_conectados));
+             worker_id_temp, workers_activos);
 }
 
 

@@ -35,6 +35,7 @@ extern sem_t* contador_workers_disponibles; // Worker libre disponible
 extern pthread_mutex_t mutex_contador_query;  // Semaforo para el contador
 extern pthread_mutex_t mutex_nivel_multiprogramacion; // Semaforo para el nivel de multiprogramacion
 extern pthread_mutex_t mutex_nivel_multiprocesamiento; // Semaforo para el nivel de multiprocesamiento
+extern pthread_mutex_t mutex_workers_conectados; // Mutex para proteger la lista de workers
 
 // Funciones del monitor
 void inicializar_monitores();

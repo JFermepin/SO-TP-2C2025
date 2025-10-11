@@ -4,6 +4,7 @@
 pthread_mutex_t mutex_contador_query; 
 pthread_mutex_t mutex_nivel_multiprogramacion;
 pthread_mutex_t mutex_nivel_multiprocesamiento;
+pthread_mutex_t mutex_workers_conectados;
 
 // Semáforos contadores para planificación
 sem_t* contador_replanificacion;
@@ -18,6 +19,7 @@ void inicializar_semaforos(){
     pthread_mutex_init(&mutex_contador_query, NULL);
     pthread_mutex_init(&mutex_nivel_multiprocesamiento, NULL);
     pthread_mutex_init(&mutex_nivel_multiprogramacion, NULL);
+    pthread_mutex_init(&mutex_workers_conectados, NULL);
     
     // Inicializar semáforos contadores para planificación
     contador_replanificacion = malloc(sizeof(sem_t));

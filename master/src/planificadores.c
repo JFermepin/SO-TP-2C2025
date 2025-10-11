@@ -47,23 +47,31 @@ void* hilo_planificador(void* arg) {
 
 // Buscar worker disponible (común a todos los algoritmos)
 t_worker* buscar_worker_disponible() {
+    t_worker* worker_encontrado = NULL;
+    pthread_mutex_lock(&mutex_workers_conectados);
     for (int i = 0; i < list_size(workers_conectados); i++) {
         t_worker* worker = (t_worker*)list_get(workers_conectados, i);
         if (!worker->ocupado) {
-            return worker;
+            worker_encontrado = worker;
+            break;
         }
     }
-    return NULL;
+    pthread_mutex_unlock(&mutex_workers_conectados);
+    return worker_encontrado;
 }
 
 t_worker* buscar_worker_por_id(int worker_id) {
+    t_worker* worker_encontrado = NULL;
+    pthread_mutex_lock(&mutex_workers_conectados);
     for (int i = 0; i < list_size(workers_conectados); i++) {
         t_worker* worker = (t_worker*)list_get(workers_conectados, i);
         if (worker->worker_id == worker_id) {
-            return worker;
+            worker_encontrado = worker;
+            break;
         }
     }
-    return NULL;
+    pthread_mutex_unlock(&mutex_workers_conectados);
+    return worker_encontrado;
 }
 
 // Encolar query en cola READY 
@@ -251,9 +259,6 @@ void finalizar_query_en_worker(int worker_id) {
     
     // Señalar que hay un worker disponible
     sem_post(contador_workers_disponibles);
-    
-     // TODO: Notificar al Query Control que la query finalizó
-    // notificar_finalizacion_query_control(query_finalizada);
 }
 
 // Función temporal para aging (implementar después)
@@ -266,6 +271,8 @@ t_worker* buscar_worker_para_desalojar(int prioridad_nueva_query) {
     t_worker* candidato = NULL;
     int menor_prioridad = prioridad_nueva_query; // Solo desalojar si tiene menor prioridad
     
+    pthread_mutex_lock(&mutex_workers_conectados);
+    
     for (int i = 0; i < list_size(workers_conectados); i++) {
         t_worker* worker = (t_worker*)list_get(workers_conectados, i);
         if (worker->ocupado && worker->prioridad_query_actual > menor_prioridad) {
@@ -274,6 +281,7 @@ t_worker* buscar_worker_para_desalojar(int prioridad_nueva_query) {
         }
     }
     
+    pthread_mutex_unlock(&mutex_workers_conectados);
     return candidato;
 }
 
