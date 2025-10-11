@@ -13,22 +13,13 @@ void conectarse_a_master() {
 
     // Enviar Handshake a Master (Prioridad y ID)
     handshake(fd_servidor);
-    log_info(logger_query_control, "Prioridad y path enviado a Master");
+    log_info(logger_query_control, "Solicitud de ejecución de Query enviada al Master. Path: %s. Prioridad: %d", PATH, PRIORIDAD);
 
     // Reservar memoria para pasar el socket al hilo
     socket_master = malloc(sizeof(int));
     *socket_master = fd_servidor;
 
-    pthread_t master_tid;
-    if(pthread_create(&master_tid, NULL, atender_conexion_master, NULL) != 0) {
-        log_error(logger_query_control, "Error creando el hilo para Master.");
-        free(socket_master);
-        exit(EXIT_FAILURE);
-    }
-
-    pthread_join(master_tid, NULL);
-    // TODO ver si aca se puede hacer detach tmb y mantener vivo al modulo desde otro lado
-    log_info(logger_query_control, "Hilo para el Master creado.");
+    atender_conexion_master(); // No es necesario crear un hilo aparte.
 }
 
 void *atender_conexion_master() {
@@ -43,7 +34,11 @@ void *atender_conexion_master() {
         }
 
         switch(paquete->opcode) {
-        // TODO
+        case LECTURA:
+            log_info(logger_query_control, "Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>"); // TODO
+        case FIN_QUERY:
+            log_info(logger_query_control, "Query Finalizada - <MOTIVO>"); // TODO
+            // Alguna funcion de exit para desconectar del master de manera correcta
         default:
             log_info(logger_query_control, "Operación recibida: %d", paquete->opcode);
             // log_warning(logger_query_control, "Operación no reconocida: %d", paquete->opcode);

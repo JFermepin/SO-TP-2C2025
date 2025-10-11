@@ -27,19 +27,22 @@ typedef enum {
     // USO GENERAL
     PAQUETE,
     HANDSHAKE,
-    //TODO
-     //WORKER -> MASTER     
-    LECTURA_REALIZADA,      // Worker envía resultado de lectura
-    QUERY_FINALIZADA_OK,    // Worker finalizó query exitosamente
+    // TODO
+    // QUERY_CONTROL
+    LECTURA,
+    FIN_QUERY,
+    // WORKER -> MASTER
+    LECTURA_REALIZADA,   // Worker envía resultado de lectura
+    QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
     QUERY_DESALOJADA,
-     //MASTER -> WORKER
-    ENVIAR_QUERY,          // Master asigna query al worker
+    // MASTER -> WORKER
+    ENVIAR_QUERY, // Master asigna query al worker
     DESALOJAR_QUERY,
-    //QUERY_CONTROL -> MASTER
-    //MASTER -> QUERY_CONTROL
-    RESULTADO_LECTURA,      // Reenvío de lectura del worker
-    QUERY_COMPLETADA,       // Query finalizó correctamente
-    QUERY_ERROR             // Query finalizó con error
+    // QUERY_CONTROL -> MASTER
+    // MASTER -> QUERY_CONTROL
+    RESULTADO_LECTURA, // Reenvío de lectura del worker
+    QUERY_COMPLETADA,  // Query finalizó correctamente
+    QUERY_ERROR        // Query finalizó con error
 } t_opcode;
 
 // ---------- Estructuras de datos ----------
