@@ -3,6 +3,7 @@
 
 #include <assert.h>
 #include <commons/collections/list.h>
+#include <commons/crypto.h>
 #include <commons/log.h>
 #include <netdb.h>
 #include <signal.h>
