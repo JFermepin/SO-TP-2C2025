@@ -18,7 +18,7 @@ void gestionar_clientes() {
 
         // Recibir HANDSHAKE
         t_paquete *handshake_data;
-        handshake_data = recibir_paquete(fd_cliente); // el handshake es necesario??
+        handshake_data = recibir_paquete(fd_cliente);
         if(handshake_data->codigo_operacion == HANDSHAKE) {
 
             int tipo_cliente = extraer_int_de_buffer(handshake_data->buffer);
@@ -122,7 +122,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             log_info(logger_storage, "##%d - Tag creado %s:%s (copia de %s)", query_id, file, tag_dest, tag_src);
 
-            // TODO CP3: copiar directorio tag_src a tag_dest y poner estado WIP
+            // para CP3: copiar directorio tag_src a tag_dest y poner estado WIP
             responder_ok(fd_worker);
 
             free(file);
@@ -137,7 +137,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             log_info(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
 
-            // TODO CP3: cambiar metadata a COMMITED y hacer deduplicación por hash
+            // para CP3: cambiar metadata a COMMITED y hacer deduplicación por hash
             responder_ok(fd_worker);
 
             free(file);
@@ -152,7 +152,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             log_info(logger_storage, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
 
-            // TODO CP3: eliminar directorio y liberar bloques si corresponde
+            // para CP3: eliminar directorio y liberar bloques si corresponde
             responder_ok(fd_worker);
 
             free(file);
@@ -170,7 +170,7 @@ void *atender_conexion_worker(void *socket_worker) {
             log_info(logger_storage, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d",
                      query_id, file, tag, bloque_logico);
 
-            // TODO CP3: escribir en bloque físico correspondiente
+            // para CP3: escribir en bloque físico correspondiente
             responder_ok(fd_worker);
 
             free(file);

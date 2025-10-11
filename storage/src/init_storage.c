@@ -1,9 +1,6 @@
 #include "../include/init_storage.h"
 #include "../include/conexiones.h"
 
-// int BLOCK_SIZE = 0;
-// int FS_SIZE = 0;
-
 void inicializar_storage() {
     inicializar_config_storage();
     inicializar_logger_storage();
@@ -37,9 +34,6 @@ void inicializar_config_storage() {
     RETARDO_OPERACION = config_get_string_value(config_storage, "RETARDO_OPERACION");
     RETARDO_ACCESO_BLOQUE = config_get_string_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
-
-    // FS_SIZE = config_get_int_value(config_storage, "FS_SIZE");
-    // BLOCK_SIZE = config_get_int_value(config_storage, "BLOCK_SIZE");
 }
 void inicializar_fs() {
     if(FRESH_START) {
@@ -114,7 +108,7 @@ void formatear_fs() {
 }
 void validar_superblock() {
     char path_superblock[256];
-    snprintf(path_superblock, sizeof(path_superblock), "%s/metadata/superblock.config", PUNTO_MONTAJE);
+    snprintf(path_superblock, sizeof(path_superblock), "%s/superblock.config", PUNTO_MONTAJE);
 
     if(access(path_superblock, F_OK) != 0) { // verifica si existe el archivo
         log_error(logger_storage, "El archivo superblock.config no existe en %s", path_superblock);
@@ -158,7 +152,7 @@ void leer_superblock() {
         log_info(logger_storage, "Superblock creado con valores por defecto (FS_SIZE=4096, BLOCK_SIZE=128)");
     }
 
-       t_config *superblock_cfg = config_create(path_superblock);
+    t_config *superblock_cfg = config_create(path_superblock);
     if(superblock_cfg == NULL) {
         log_error(logger_storage, "Error al leer el archivo superblock.config");
         exit(EXIT_FAILURE);
