@@ -2,6 +2,7 @@
 #include <cspecs/cspec.h>
 
 static t_buffer buffer;
+static int fds[2];
 
 static void buffer_reset(t_buffer *buffer) {
     free(buffer->stream);
@@ -11,6 +12,157 @@ static void buffer_reset(t_buffer *buffer) {
 }
 
 context(test_protocolo_buffer) {
+    describe("crear_paquete") {
+        it("inicializa con opcode y buffer vacio") {
+            t_paquete *p = crear_paquete(HANDSHAKE);
+
+            should_ptr(p) not be null;
+            should_int(p->opcode) be equal to(HANDSHAKE);
+            should_ptr(p->buffer) not be null;
+            should_int(p->buffer->size) be equal to(0);
+            should_int(p->buffer->offset) be equal to(0);
+            should_ptr(p->buffer->stream) be null;
+
+            destruir_paquete(p);
+        }
+        end
+    }
+    end
+
+    describe("enviar_paquete + recribir_paquete") {
+        before {
+            socketpair(AF_UNIX, SOCK_STREAM, 0, fds);
+        }
+        end
+
+        after {
+            close(fds[0]);
+            close(fds[1]);
+        }
+
+        end
+
+        it("envia y recibe un paquete con payload") {
+            t_paquete *enviado = crear_paquete(HANDSHAKE);
+            cargar_string_al_buffer(enviado->buffer, "test");
+
+            should_int(enviar_paquete(enviado, fds[0])) be equal to(0);
+
+            t_paquete *recibido = recibir_paquete(fds[1]);
+            should_ptr(recibido) not be null;
+            should_int(recibido->opcode) be equal to(HANDSHAKE);
+
+            char *mensaje = extraer_string_de_buffer(recibido->buffer);
+            should_ptr(mensaje) not be null;
+            should_bool(strcmp(mensaje, "test") == 0) be truthy;
+
+            free(mensaje);
+            destruir_paquete(recibido);
+            destruir_paquete(enviado);
+        }
+        end
+
+        it("maneja paquetes sin payload") {
+            t_paquete *enviado = crear_paquete(HANDSHAKE);
+
+            should_int(enviar_paquete(enviado, fds[0])) be equal to(0);
+
+            t_paquete *recibido = recibir_paquete(fds[1]);
+            should_ptr(recibido) not be null;
+            should_int(recibido->opcode) be equal to(HANDSHAKE);
+            should_int(recibido->buffer->size) be equal to(0);
+            should_ptr(recibido->buffer->stream) be null;
+
+            destruir_paquete(recibido);
+            destruir_paquete(enviado);
+        }
+        end
+
+        it("retorna error si el peer se desconecta durante el envío") {
+            t_paquete *enviado = crear_paquete(HANDSHAKE);
+            cargar_string_al_buffer(enviado->buffer, "test");
+
+            close(fds[1]); // desconectar el peer
+
+            should_int(enviar_paquete(enviado, fds[0])) be equal to(-1);
+
+            destruir_paquete(enviado);
+        }
+        end
+
+        it("retorna NULL si el peer se desconecta durante la recepción") {
+            t_paquete *enviado = crear_paquete(HANDSHAKE);
+            cargar_string_al_buffer(enviado->buffer, "test");
+
+            should_int(enviar_paquete(enviado, fds[0])) be equal to(0);
+
+            close(fds[0]); // desconectar el peer
+
+            t_paquete *recibido = recibir_paquete(fds[1]);
+            should_ptr(recibido) be null;
+
+            destruir_paquete(enviado);
+        }
+        end
+
+        it("soporta enviar y recibir múltiples paquetes en secuencia") {
+            const int N = 5;
+            t_paquete *paquetes[N];
+
+            for(int i = 0; i < N; i++) {
+                paquetes[i] = crear_paquete(HANDSHAKE);
+                char msg[16];
+                snprintf(msg, sizeof(msg), "msg %d", i + 1);
+                cargar_string_al_buffer(paquetes[i]->buffer, msg);
+
+                should_int(enviar_paquete(paquetes[i], fds[0])) be equal to(0);
+            }
+
+            for(int i = 0; i < N; i++) {
+                t_paquete *recibido = recibir_paquete(fds[1]);
+                should_ptr(recibido) not be null;
+                should_int(recibido->opcode) be equal to(HANDSHAKE);
+
+                char *mensaje = extraer_string_de_buffer(recibido->buffer);
+                char expected[16];
+                snprintf(expected, sizeof(expected), "msg %d", i + 1);
+                should_bool(strcmp(mensaje, expected) == 0) be truthy;
+
+                free(mensaje);
+                destruir_paquete(recibido);
+            }
+
+            for(int i = 0; i < N; i++) {
+                destruir_paquete(paquetes[i]);
+            }
+        }
+        end
+    }
+    end
+
+    describe("destruir_paquete") {
+        it("maneja NULL sin fallar") {
+            destruir_paquete(NULL);
+        }
+        end
+
+        it("libera correctamente un paquete con buffer NULL") {
+            t_paquete *p = crear_paquete(HANDSHAKE);
+            destruir_paquete(p);
+        }
+        end
+
+        it("libera correctamente un paquete con buffer con stream") {
+            t_paquete *p = crear_paquete(HANDSHAKE);
+
+            cargar_string_al_buffer(p->buffer, "test");
+
+            destruir_paquete(p);
+        }
+        end
+    }
+    end
+
     describe("cargar_string_al_buffer") {
         before {
             buffer_reset(&buffer);
