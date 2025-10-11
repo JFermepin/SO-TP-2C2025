@@ -18,7 +18,7 @@ void gestionar_clientes() {
 
         // Recibir HANDSHAKE
         t_paquete *handshake_data;
-        handshake_data = recibir_paquete(fd_cliente);
+        handshake_data = recibir_paquete(fd_cliente); // el handshake es necesario??
         if(handshake_data->codigo_operacion == HANDSHAKE) {
 
             int tipo_cliente = extraer_int_de_buffer(handshake_data->buffer);
@@ -64,7 +64,6 @@ void gestionar_clientes() {
 }
 
 void *atender_conexion_worker(void *socket_worker) {
-    // el socket tendria que cambiarlo de la manera que lo recibe
     int fd_worker = *((int *)socket_worker); //
     free(socket_worker);                     // Liberar la memoria del puntero
 
@@ -79,7 +78,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
         switch(paquete->codigo_operacion) {
         // TODO
-        case HANDSHAKE_BLOCKSIZE:
+        case HANDSHAKE_BLOCKSIZE: {
             log_info(logger_storage, "worker pidio BLOCK_SIZE");
             // tomo valor de la config:
 
@@ -90,8 +89,8 @@ void *atender_conexion_worker(void *socket_worker) {
             enviar_paquete(respuesta, fd_worker);
             destruir_paquete(respuesta);
             break;
-        case OP_CREATE_FILE:
-            // Deserializo nombre de archivo
+        }
+        case OP_CREATE_FILE: { // Deserializo nombre de archivo
             int query_id = extraer_int_de_buffer(paquete->buffer);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
@@ -102,8 +101,8 @@ void *atender_conexion_worker(void *socket_worker) {
             free(file);
             free(tag);
             break;
-
-        case OP_TRUNCATE_FILE:
+        }
+        case OP_TRUNCATE_FILE: {
             int query_id = extraer_int_de_buffer(paquete->buffer);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
@@ -114,6 +113,7 @@ void *atender_conexion_worker(void *socket_worker) {
             free(file);
             free(tag);
             break;
+        }
         case OP_CREATE_TAG: {
             int query_id = extraer_int_de_buffer(paquete->buffer);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -196,14 +196,18 @@ void *atender_conexion_worker(void *socket_worker) {
             free(tag);
             break;
         }
-
+        default: {
+            log_warning(logger_storage, "Operación no reconocida: %d", paquete->codigo_operacion);
+            responder_error(fd_worker);
             destruir_paquete(paquete);
+            break;
+            close(fd_worker);
+            q_workers--;
+            log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
+            return NULL;
         }
-
-        close(fd_worker);
-        q_workers--;
-        log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
-        return NULL;
+            return NULL;
+        }
     }
 }
 void responder_ok(int fd) {
