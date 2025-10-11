@@ -40,6 +40,15 @@ typedef enum {
     OP_OK,
     OP_ERROR
     // TODO
+    // Estructuras
+    // TODO
+    // WORKER -> MASTER
+    LECTURA_REALIZADA,   // Worker envía resultado de lectura
+    QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
+    // TODO
+    // QUERY_CONTROL
+    LECTURA,
+    FIN_QUERY,
 
 } op_code;
 
@@ -67,6 +76,9 @@ void cargar_string_al_buffer(t_buffer *, char *);
 char *extraer_string_de_buffer(t_buffer *);
 int extraer_int_de_buffer(t_buffer *);
 void enviar_codigo_operacion(int socket, op_code codigo);
+void enviar_buffer(int socket, void *data, int size);
+
+void enviar_codigo_operacion(int socket, t_opcode codigo);
 void enviar_buffer(int socket, void *data, int size);
 
 #endif
