@@ -254,3 +254,12 @@ void enviar_codigo_operacion(int socket, t_opcode codigo) {
 void enviar_buffer(int socket, void *data, int size) {
     send(socket, data, size, 0);
 }
+void enviar_codigo_operacion(int socket, op_code codigo) {
+    t_paquete *paquete = crear_paquete(codigo);
+    enviar_paquete(paquete, socket);
+    destruir_paquete(paquete);
+}
+
+void enviar_buffer(int socket, void *data, int size) {
+    send(socket, data, size, 0);
+}

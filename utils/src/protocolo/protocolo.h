@@ -65,5 +65,7 @@ void destruir_paquete(t_paquete *);
 void cargar_string_al_buffer(t_buffer *, char *);
 char *extraer_string_de_buffer(t_buffer *);
 int extraer_int_de_buffer(t_buffer *);
+void enviar_codigo_operacion(int socket, op_code codigo);
+void enviar_buffer(int socket, void *data, int size);
 
 #endif
