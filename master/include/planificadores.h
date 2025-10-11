@@ -11,9 +11,6 @@ extern uint32_t contador_query;
 extern uint32_t nivel_multiprogramacion;
 extern uint32_t nivel_multiprocesamiento;
 
-// Lista de workers conectados
-extern t_list* workers_conectados;
-
 //Funciones principales
 void* hilo_planificador(void* arg);
 void encolar_query(t_query* query);

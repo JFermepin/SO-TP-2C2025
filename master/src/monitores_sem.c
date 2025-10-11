@@ -1,5 +1,6 @@
 #include "../include/monitores_sem.h"
 
+t_list* workers_conectados;
 
 pthread_mutex_t mutex_contador_query; 
 pthread_mutex_t mutex_nivel_multiprogramacion;
@@ -48,6 +49,9 @@ void inicializar_monitores(void) {
     inicializar_monitor(&cola_ready, READY);
     inicializar_monitor(&cola_exec, EXEC);
     inicializar_monitor(&cola_exit, EXIT);
+    
+    // Inicializar lista de workers conectados
+    workers_conectados = list_create();
 }
 
 uint32_t aumentarNivelMultiprogramacion() {

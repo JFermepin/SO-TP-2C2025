@@ -27,6 +27,9 @@ extern t_monitor_cola cola_ready;
 extern t_monitor_cola cola_exec;
 extern t_monitor_cola cola_exit;
 
+// Lista de workers conectados
+extern t_list* workers_conectados;
+
 // Semáforos contadores para planificación
 extern sem_t* contador_replanificacion; // Semaforo para controlar replanificación
 extern sem_t* contador_queries_pendientes; // Nueva query disponible para planificar
