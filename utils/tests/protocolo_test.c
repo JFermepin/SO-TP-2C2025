@@ -11,8 +11,8 @@ static void buffer_reset(t_buffer *buffer) {
     buffer->stream = NULL;
 }
 
-context(test_protocolo_buffer) {
-    describe("crear_paquete") {
+context(test_protocolo) {
+    describe("PROTOCOLO - crear_paquete") {
         it("inicializa con opcode y buffer vacio") {
             t_paquete *p = crear_paquete(HANDSHAKE);
 
@@ -29,7 +29,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("enviar_paquete + recribir_paquete") {
+    describe("PROTOCOLO - enviar_paquete + recribir_paquete") {
         before {
             socketpair(AF_UNIX, SOCK_STREAM, 0, fds);
         }
@@ -125,7 +125,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("destruir_paquete") {
+    describe("PROTOCOLO - destruir_paquete") {
         it("maneja NULL sin fallar") {
             destruir_paquete(NULL);
         }
@@ -148,7 +148,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("cargar_string_al_buffer") {
+    describe("PROTOCOLO - cargar_string_al_buffer") {
         before {
             buffer_reset(&buffer);
         }
@@ -254,7 +254,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("extraer_string_de_buffer") {
+    describe("PROTOCOLO - extraer_string_de_buffer") {
         before {
             buffer_reset(&buffer);
         }
@@ -349,7 +349,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("cargar_int_al_buffer") {
+    describe("PROTOCOLO - cargar_int_al_buffer") {
         before {
             buffer_reset(&buffer);
         }
@@ -423,7 +423,7 @@ context(test_protocolo_buffer) {
     }
     end
 
-    describe("extraer_int_de_buffer") {
+    describe("PROTOCOLO - extraer_int_de_buffer") {
         before {
             buffer_reset(&buffer);
         }
