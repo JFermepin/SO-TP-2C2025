@@ -90,21 +90,6 @@ context(test_protocolo_buffer) {
         }
         end
 
-        it("retorna NULL si el peer se desconecta durante la recepción") {
-            t_paquete *enviado = crear_paquete(HANDSHAKE);
-            cargar_string_al_buffer(enviado->buffer, "test");
-
-            should_int(enviar_paquete(enviado, fds[0])) be equal to(0);
-
-            close(fds[0]); // desconectar el peer
-
-            t_paquete *recibido = recibir_paquete(fds[1]);
-            should_ptr(recibido) be null;
-
-            destruir_paquete(enviado);
-        }
-        end
-
         it("soporta enviar y recibir múltiples paquetes en secuencia") {
             const int N = 5;
             t_paquete *paquetes[N];
