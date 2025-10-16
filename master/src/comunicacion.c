@@ -39,7 +39,6 @@ void enviar_lectura_a_query_control(uint32_t query_id, t_paquete* lectura) {
     if (query == NULL) return;
     enviar_paquete(lectura, query->fd_query_control);
     log_trace(logger_master, "Lectura reenviada a Query Control de Query %d", query_id);
-    destruir_paquete(lectura);
 }
 
 // Notificar que la query terminó
@@ -49,6 +48,5 @@ void notificar_query_finalizada_ok(uint32_t query_id) {
     
     t_paquete* paquete = crear_paquete(QUERY_COMPLETADA);
     enviar_paquete(paquete, query->fd_query_control);
-    destruir_paquete(paquete);
     log_trace(logger_master, "Query Control notificado: Query %d terminada", query_id);
 }
