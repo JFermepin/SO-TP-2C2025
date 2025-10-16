@@ -1,5 +1,17 @@
 #include "servidor.h"
 
+static int validar_puerto(const char *puerto) {
+    if(!puerto || strlen(puerto) == 0)
+        return -1;
+
+    char *endptr;
+    long val = strtol(puerto, &endptr, 10);
+    if(endptr == puerto || *endptr != '\0' || val < 0 || val > 65535) {
+        return -1;
+    }
+    return 0;
+}
+
 int iniciar_servidor(const char *puerto, t_log *logger) {
 
     log_info(logger, "Iniciando servidor...");
@@ -11,6 +23,11 @@ int iniciar_servidor(const char *puerto, t_log *logger) {
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
+
+    if(validar_puerto(puerto) != 0) {
+        log_error(logger, "Puerto inválido: \"%s\".", puerto);
+        return -1;
+    }
 
     int err = getaddrinfo(NULL, puerto, &hints, &servinfo);
     if(err != 0) {
