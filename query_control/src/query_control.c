@@ -10,7 +10,7 @@ int main(int argc, char *argv[]) {
 
     CONFIG_PATH = argv[1];
     QUERY_PATH = argv[2];
-    PRIORIDAD = atoi(argv[3]); // debería chequear errores?
+    PRIORIDAD = atoi(argv[3]);
 
     if(PRIORIDAD < 0) {
         fprintf(stderr, "Error: Prioridad inválida. Debe ser un entero no negativo.\n");
