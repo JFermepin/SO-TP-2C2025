@@ -78,19 +78,19 @@ void *atender_conexion_worker(void *socket_worker) {
 
         switch(paquete->codigo_operacion) {
         // TODO
-        case HANDSHAKE_BLOCKSIZE: {
-            log_info(logger_storage, "worker pidio BLOCK_SIZE");
-            // tomo valor de la config:
+        // case HANDSHAKE_BLOCKSIZE: {
+        //     log_info(logger_storage, "worker pidio BLOCK_SIZE");
+        //     // tomo valor de la config:
 
-            int block_size = config_get_int_value(config_storage, "BLOCK_SIZE");
+        //     int block_size = config_get_int_value(config_storage, "BLOCK_SIZE");
 
-            t_paquete *respuesta = crear_paquete(OP_BLOCKSIZE_RESPONSE);
-            cargar_int_al_buffer(respuesta->buffer, block_size);
-            enviar_paquete(respuesta, fd_worker);
-            destruir_paquete(respuesta);
-            break;
-        }
-        case OP_CREATE_FILE: { // Deserializo nombre de archivo
+        //     t_paquete *respuesta = crear_paquete(OP_BLOCKSIZE_RESPONSE);
+        //     cargar_int_al_buffer(respuesta->buffer, block_size);
+        //     enviar_paquete(respuesta, fd_worker);
+        //     destruir_paquete(respuesta);
+        //     break;
+        // }
+        case CREATE_FILE: { // Deserializo nombre de archivo
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -98,12 +98,12 @@ void *atender_conexion_worker(void *socket_worker) {
 
             log_info(logger_storage, "##%d - File Creado%s:%s", query_id, file, tag);
             // Por ahora sólo responde OK
-            enviar_codigo_operacion(fd_worker, OP_OK);
+            enviar_codigo_operacion(fd_worker, OK);
             free(file);
             free(tag);
             break;
         }
-        case OP_TRUNCATE_FILE: {
+        case TRUNCATE_FILE: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -111,13 +111,13 @@ void *atender_conexion_worker(void *socket_worker) {
             int tamanio;
             extraer_int_de_buffer(paquete->buffer, &tamanio);
             log_info(logger_storage, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio);
-            enviar_codigo_operacion(fd_worker, OP_OK);
+            enviar_codigo_operacion(fd_worker, OK);
 
             free(file);
             free(tag);
             break;
         }
-        case OP_CREATE_TAG: {
+        case CREATE_TAG: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -127,14 +127,14 @@ void *atender_conexion_worker(void *socket_worker) {
             log_info(logger_storage, "##%d - Tag creado %s:%s (copia de %s)", query_id, file, tag_dest, tag_src);
 
             // para CP3: copiar directorio tag_src a tag_dest y poner estado WIP
-            responder_ok(fd_worker);
+            // responder_ok(fd_worker);
 
             free(file);
             free(tag_src);
             free(tag_dest);
             break;
         }
-        case OP_COMMIT_TAG: {
+        case COMMIT_TAG: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -143,14 +143,14 @@ void *atender_conexion_worker(void *socket_worker) {
             log_info(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
 
             // para CP3: cambiar metadata a COMMITED y hacer deduplicación por hash
-            responder_ok(fd_worker);
+            // responder_ok(fd_worker);
 
             free(file);
             free(tag);
             break;
         }
 
-        case OP_DELETE_TAG: {
+        case DELETE_TAG: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -159,14 +159,14 @@ void *atender_conexion_worker(void *socket_worker) {
             log_info(logger_storage, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
 
             // para CP3: eliminar directorio y liberar bloques si corresponde
-            responder_ok(fd_worker);
+            // responder_ok(fd_worker);
 
             free(file);
             free(tag);
             break;
         }
 
-        case OP_WRITE_BLOCK: {
+        case WRITE_BLOCK: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -179,7 +179,7 @@ void *atender_conexion_worker(void *socket_worker) {
                      query_id, file, tag, bloque_logico);
 
             // para CP3: escribir en bloque físico correspondiente
-            responder_ok(fd_worker);
+            // responder_ok(fd_worker);
 
             free(file);
             free(tag);
@@ -187,7 +187,7 @@ void *atender_conexion_worker(void *socket_worker) {
             break;
         }
 
-        case OP_READ_BLOCK: {
+        case READ_BLOCK: {
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
@@ -208,8 +208,7 @@ void *atender_conexion_worker(void *socket_worker) {
         }
         default: {
             log_warning(logger_storage, "Operación no reconocida: %d", paquete->opcode);
-            responder_error(fd_worker);
-            destruir_paquete(paquete);
+            // responder_error(fd_worker);
             break;
             close(fd_worker);
             q_workers--;
@@ -225,14 +224,15 @@ void *atender_conexion_worker(void *socket_worker) {
     log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
     return NULL;
 }
-void responder_ok(int fd) {
-    t_paquete *respuesta = crear_paquete(OP_OK);
-    enviar_paquete(respuesta, fd);
-    destruir_paquete(respuesta);
-}
 
-void responder_error(int fd) {
-    t_paquete *respuesta = crear_paquete(OP_ERROR);
-    enviar_paquete(respuesta, fd);
-    destruir_paquete(respuesta);
-}
+// void responder_ok(int fd) {
+//     t_paquete *respuesta = crear_paquete(OP_OK);
+//     enviar_paquete(respuesta, fd);
+//     destruir_paquete(respuesta);
+// }
+
+// void responder_error(int fd) {
+//     t_paquete *respuesta = crear_paquete(OP_ERROR);
+//     enviar_paquete(respuesta, fd);
+//     destruir_paquete(respuesta);
+// }

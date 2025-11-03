@@ -71,55 +71,40 @@ void formatear_directorio(char *path_base, char *excepcion) {
 void crear_espacio_fisico() {
 
     mkdir(PATH_PHYSICAL_BLOCKS, 0777);
-    char *contenido_vacio = string_repeat('0', BLOCK_SIZE); // Relleno del bloque con ceros
+    char *zero_string = string_repeat('0', BLOCK_SIZE); // Relleno del bloque con ceros
 
     for(int i = 0; i < BLOCK_COUNT; i++) {
-        char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, i);
+        char *path_bloque = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, i);
 
-        FILE *bloque_fisico = fopen(path_bloque_fisico, "wb");
-        if(!bloque_fisico) {
-            log_error(logger_storage, "Error abriendo el bloque fisico %d en %s", i, path_bloque_fisico);
-            free(contenido_vacio);
-            free(path_bloque_fisico);
+        FILE *archivo_bloque = fopen(path_bloque, "wb");
+        if(!archivo_bloque) {
+            log_error(logger_storage, "Error abriendo el bloque fisico %d en %s", i, path_bloque);
+            free(zero_string);
+            free(path_bloque);
             exit(EXIT_FAILURE);
         }
 
-        size_t escritos = fwrite(contenido_vacio, sizeof(char), BLOCK_SIZE, bloque_fisico);
+        size_t escritos = fwrite(zero_string, sizeof(char), BLOCK_SIZE, archivo_bloque);
         if(escritos != BLOCK_SIZE) {
-            log_error(logger_storage, "Error escribiendo en el bloque fisico %d en %s", i, path_bloque_fisico);
-            fclose(bloque_fisico);
-            free(contenido_vacio);
-            free(path_bloque_fisico);
+            log_error(logger_storage, "Error escribiendo en el bloque fisico %d en %s", i, path_bloque);
+            fclose(archivo_bloque);
+            free(zero_string);
+            free(path_bloque);
             exit(EXIT_FAILURE);
         }
 
-        fclose(bloque_fisico);
-        free(path_bloque_fisico);
+        fclose(archivo_bloque);
+        free(path_bloque);
     }
 
-    free(contenido_vacio);
+    free(zero_string);
     log_info(logger_storage, "Espacio fisico del FS creado correctamente: %d bloques de %d bytes", BLOCK_COUNT, BLOCK_SIZE);
 }
 
 void crear_espacio_logico() {
-
-    if(mkdir(PATH_FILES, 0777) == -1) {
-        log_error(logger_storage, "Error creando el espacio logico: %s", strerror(errno));
-        abort();
-    }
-
+    mkdir(PATH_FILES, 0777);
     log_info(logger_storage, "Espacio logico del FS creado correctamente en %s", PATH_FILES);
-
-    // Crear el initial_file:BASE
-    if(crear_file("initial_file", "BASE") != OK) {
-        log_error(logger_storage, "Error creando el initial_file:BASE durante el formateo del FS");
-        abort();
-    }
-    // Truncarlo al tamaño de un bloque
-    if(truncar_file("initial_file", "BASE", BLOCK_SIZE) != OK) {
-        log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
-        abort();
-    }
+    crear_file("initial_file", "BASE");
 }
 
 /*********************************************/
@@ -129,8 +114,8 @@ void crear_espacio_logico() {
 // void validar_fs(){
 //     leer_superblock();
 //     validar_bitmap();
-//     validar_tabla_hash(); //No se si es necesario
-//     validar_files(); //No se si es necesario
+//     validar_tabla_hash();
+//     validar_files();
 // } // TODO
 
 void leer_superblock() {

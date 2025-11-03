@@ -28,20 +28,23 @@ typedef enum {
     PAQUETE,
     HANDSHAKE,
     // STORAGE
-    HANDSHAKE_BLOCKSIZE,
-    OP_BLOCKSIZE_RESPONSE,
-    OP_CREATE_FILE,
-    OP_TRUNCATE_FILE,
-    OP_CREATE_TAG,
-    OP_COMMIT_TAG,
-    OP_DELETE_TAG,
-    OP_WRITE_BLOCK,
-    OP_READ_BLOCK,
-    OP_OK,
-    OP_ERROR
-    // TODO
-    // Estructuras
-    // TODO
+    // HANDSHAKE_BLOCKSIZE,
+    // BLOCKSIZE_RESPONSE,
+    CREATE_FILE,
+    TRUNCATE_FILE,
+    CREATE_TAG,
+    COMMIT_TAG,
+    DELETE_TAG,
+    WRITE_BLOCK,
+    READ_BLOCK,
+    // TODO OPERACION SUCCESS
+    OK,
+    // ERRORES STORAGE
+    FILE_TAG_NOT_FOUND,
+    FILE_TAG_ALREADY_EXISTS,
+    NOT_ENOUGH_SPACE,
+    WRITING_NOT_ALLOWED,
+    READING_OFF_LIMITS,
     // WORKER -> MASTER
     LECTURA_REALIZADA,   // Worker envía resultado de lectura
     QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
@@ -49,8 +52,16 @@ typedef enum {
     // QUERY_CONTROL
     LECTURA,
     FIN_QUERY,
-
-} op_code;
+    QUERY_DESALOJADA,
+    // MASTER -> WORKER
+    ENVIAR_QUERY, // Master asigna query al worker
+    DESALOJAR_QUERY,
+    // QUERY_CONTROL -> MASTER
+    // MASTER -> QUERY_CONTROL
+    RESULTADO_LECTURA, // Reenvío de lectura del worker
+    QUERY_COMPLETADA,  // Query finalizó correctamente
+    QUERY_ERROR        // Query finalizó con error
+} t_opcode;
 
 // Estructuras
 typedef struct {

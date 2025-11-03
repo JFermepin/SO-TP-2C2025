@@ -53,8 +53,7 @@ void crear_bitmap() {
 }
 
 int buscar_bloque_libre() {
-    // Recorremos los bits del bitmap buscando un bloque libre (empezando desde el 1, ya que el 0 está reservado)
-    for(int i = 1; i < BLOCK_COUNT; i++) {
+    for(int i = 0; i < BLOCK_COUNT; i++) {
         if(bitarray_test_bit(bitmap, i) == 0) {
             log_info(logger_storage, "Bloque libre encontrado: %d", i);
             return i;
