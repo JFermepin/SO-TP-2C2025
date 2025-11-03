@@ -1,56 +1,68 @@
 #include "../include/conexiones.h"
+#include "../include/planificadores.h"
+#include "../include/atender_query.h"
+#include "../include/estructuras.h"
+#include "../include/monitores_sem.h"
 
 void inicializar_conexiones_master() {
 
-    // Iniciamos el servidor
     fd_master = iniciar_servidor(PUERTO_ESCUCHA, logger_master);
-    if (fd_master == -1) {
+    if(fd_master == -1) {
         log_error(logger_master, "No se pudo iniciar el servidor. Cerrando...");
-        exit(EXIT_FAILURE); // cambiar a un return -1
+        exit(EXIT_FAILURE); // TODO: cambiar a un return -1
     }
 
     log_info(logger_master, "Aguardando clientes...");
 
-    // Gestionamos las conexiones
     gestionar_clientes();
 }
 
 void gestionar_clientes() {
 
-    while (1) {
-        // Esperamos a un cliente
+    while(1) {
         int fd_cliente = esperar_cliente(fd_master, logger_master);
 
-        // Recibir HANDSHAKE
         t_paquete *handshake_data;
-        handshake_data = recibir_paquete(fd_cliente);
-        // agregar chequeo de NULL
+        handshake_data = recibir_paquete(fd_cliente); // TODO: chequear error
 
-        if (handshake_data->codigo_operacion == HANDSHAKE) {
+        if(handshake_data->opcode == HANDSHAKE) {
 
-            // pasar deserializacion a funcion aparte???
-            int tipo_cliente = extraer_int_de_buffer(handshake_data->buffer);
-            switch (tipo_cliente) {
+            // TODO: pasar deserializacion a funcion aparte??? deserializar todo junto y dejarlo en un struct??? analizar viabilidad
+            int tipo_cliente;
+            extraer_int_de_buffer(handshake_data->buffer, &tipo_cliente); // TODO: chequear error
+            switch(tipo_cliente) {
             case QUERY_CONTROL:
-
-                int prioridad = extraer_int_de_buffer(handshake_data->buffer);
+                int prioridad;
+                extraer_int_de_buffer(handshake_data->buffer, &prioridad);
                 char *archivo_query = extraer_string_de_buffer(handshake_data->buffer);
-                log_info(logger_master, "Se conectó un Query Control. Path del archivo: %s. Prioridad: %d. Creando hilo para su conexion...", archivo_query, prioridad);
-                free(archivo_query);
+                //CREACION DE QUERY
+                t_query* nueva_query = malloc(sizeof(t_query));
+                nueva_query->id = generar_query_id();
+                nueva_query->fd_query_control = fd_cliente;
+                nueva_query->path_archivo = string_duplicate(archivo_query);
+                nueva_query->pc = 0;
+                nueva_query->prioridad_original = prioridad;
+                nueva_query->prioridad = prioridad;
+                nueva_query->fue_desalojada = false;
+                nueva_query->tiempo_llegada_ready = NULL;    
+                nueva_query->tiempo_ultimo_aging = NULL;     
+                nueva_query->tiempo_inicio_ejecucion = NULL; 
+                nueva_query->tiempo_fin_ejecucion = NULL;    
+                nueva_query->worker_id = -1;
 
-                // Reservar memoria para pasar el socket al hilo
-                int *query_control_socket = malloc(sizeof(int));
-                *query_control_socket = fd_cliente;
+                uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nueva_query -> id, nuevo_nivel_multiprocesamiento);
+                free(archivo_query);
 
                 pthread_t query_control_tid;
                 // create detached thread??
-                if (pthread_create(&query_control_tid, NULL, atender_conexion_query_control, (void *)query_control_socket) != 0) {
+                if (pthread_create(&query_control_tid, NULL, atender_conexion_query_control, nueva_query) != 0) {
                     log_error(logger_master, "Error creando el hilo para Query Control");
-                    free(query_control_socket);
+                    free(nueva_query->path_archivo);
+                    free(nueva_query);
                     close(fd_cliente);
                     exit(EXIT_FAILURE);
                 }
-
                 pthread_detach(query_control_tid);
                 log_info(logger_master, "Hilo para el Query Control creado.");
                 destruir_paquete(handshake_data);
@@ -58,18 +70,30 @@ void gestionar_clientes() {
 
             case WORKER:
 
-                int id_worker = extraer_int_de_buffer(handshake_data->buffer);
-                log_info(logger_master, "Se conectó un worker. ID: %d. Creando hilo para su conexion...", id_worker);
+                int id;
+                extraer_int_de_buffer(handshake_data->buffer, &id);
+                uint32_t nuevo_nivel_multiprocesamiento_worker = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, nuevo_nivel_multiprocesamiento_worker);
 
-                // Reservar memoria para pasar el socket al hilo
-                int *worker_socket = malloc(sizeof(int));
-                *worker_socket = fd_cliente;
+                t_worker* nuevo_worker = malloc(sizeof(t_worker));
+                nuevo_worker -> worker_id = id;
+                nuevo_worker -> fd_worker = fd_cliente;
+                nuevo_worker -> ocupado = false;
+                nuevo_worker -> query_actual_id = -1;
+                nuevo_worker -> prioridad_query_actual = -1;
+                
+                pthread_mutex_lock(&mutex_workers_conectados);
+                list_add(workers_conectados, nuevo_worker);
+                pthread_mutex_unlock(&mutex_workers_conectados);
+                
+                // Señalar que hay un worker disponible
+                sem_post(contador_workers_disponibles);
 
                 pthread_t worker_tid;
                 // create detached thread??
-                if (pthread_create(&worker_tid, NULL, atender_conexion_worker, (void *)worker_socket) != 0) {
+                if (pthread_create(&worker_tid, NULL, atender_conexion_worker, nuevo_worker) != 0) {
                     log_error(logger_master, "Error creando el hilo para Worker");
-                    free(worker_socket);
+                    free(nuevo_worker);
                     close(fd_cliente);
                     exit(EXIT_FAILURE);
                 }
@@ -94,64 +118,4 @@ void gestionar_clientes() {
             destruir_paquete(handshake_data);
         }
     }
-}
-
-void *atender_conexion_worker(void *worker_socket_ptr) {
-
-    int fd_worker = *((int *)worker_socket_ptr);
-    free(worker_socket_ptr); // Liberar la memoria del puntero
-
-    // Bucle principal para atender peticiones del Worker
-    while (1) {
-        t_paquete *paquete = recibir_paquete(fd_worker);
-
-        if (paquete == NULL) {
-            log_error(logger_master, "Error al recibir paquete de Worker o cliente desconectado");
-            break;
-        }
-
-        switch (paquete->codigo_operacion) {
-        // TODO
-        default:
-            log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
-            // log_warning(logger_master, "Operación no reconocida: %d", paquete->codigo_operacion);
-            break;
-        }
-
-        destruir_paquete(paquete);
-    }
-
-    close(fd_worker);
-    log_info(logger_master, "Conexión cerrada con Worker."); // Aca agregar el ID del Worker
-    return NULL;
-}
-
-void *atender_conexion_query_control(void *query_control_socket_ptr) {
-
-    int fd_query_control = *((int *)query_control_socket_ptr);
-    free(query_control_socket_ptr); // Liberar la master del puntero
-
-    // Bucle principal para atender peticiones del Query Control
-    while (1) {
-        t_paquete *paquete = recibir_paquete(fd_query_control);
-
-        if (paquete == NULL) {
-            log_error(logger_master, "Error al recibir paquete de Worker o cliente desconectado");
-            break;
-        }
-
-        switch (paquete->codigo_operacion) {
-        // TODO
-        default:
-            log_info(logger_master, "Operación recibida: %d", paquete->codigo_operacion);
-            // log_warning(logger_master, "Operación no reconocida: %d", paquete->codigo_operacion);
-            break;
-        }
-
-        destruir_paquete(paquete);
-    }
-
-    close(fd_query_control);
-    log_info(logger_master, "Conexión cerrada con Query Control.");
-    return NULL;
 }

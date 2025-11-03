@@ -2,4 +2,6 @@
 
 void inicializar_conexiones_storage();
 void gestionar_clientes();
-void* atender_conexion_worker(void*);
+void *atender_conexion_worker(void *);
+void responder_ok(int fd);
+void responder_error(int fd);
