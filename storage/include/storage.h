@@ -19,8 +19,8 @@ char *RETARDO_ACCESO_BLOQUE;
 char *LOG_LEVEL;
 
 // Variables del superblock
-int BLOCK_SIZE;
 int FS_SIZE;
+int BLOCK_SIZE;
 int BLOCK_COUNT;
 
 // PATHS DE USO RECURRENTE

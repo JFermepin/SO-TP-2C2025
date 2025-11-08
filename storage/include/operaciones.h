@@ -8,7 +8,7 @@
 /*********************************************/
 
 t_opcode crear_file(char *, char *);
-// t_opcode truncar_file(char *nombre, char *tag);
+t_opcode truncar_file(char *, char *, int);
 
 /*********************************************/
 // Funciones auxiliares
@@ -16,5 +16,6 @@ t_opcode crear_file(char *, char *);
 
 bool existe_directorio(char *);
 bool existe_archivo(char *);
+char *string_from_array(char **);
 
 #endif
