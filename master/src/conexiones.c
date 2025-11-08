@@ -50,8 +50,8 @@ void gestionar_clientes() {
                 nueva_query->tiempo_fin_ejecucion = NULL;    
                 nueva_query->worker_id = -1;
 
-                uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
-                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nueva_query -> id, nuevo_nivel_multiprocesamiento);
+                //uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nueva_query -> id, cantidad_workers_conectados());
                 free(archivo_query);
 
                 pthread_t query_control_tid;
@@ -72,8 +72,6 @@ void gestionar_clientes() {
 
                 int id;
                 extraer_int_de_buffer(handshake_data->buffer, &id);
-                uint32_t nuevo_nivel_multiprocesamiento_worker = aumentarNivelMultiprocesamiento();
-                log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, nuevo_nivel_multiprocesamiento_worker);
 
                 t_worker* nuevo_worker = malloc(sizeof(t_worker));
                 nuevo_worker -> worker_id = id;
@@ -82,10 +80,8 @@ void gestionar_clientes() {
                 nuevo_worker -> query_actual_id = -1;
                 nuevo_worker -> prioridad_query_actual = -1;
                 
-                pthread_mutex_lock(&mutex_workers_conectados);
-                list_add(workers_conectados, nuevo_worker);
-                pthread_mutex_unlock(&mutex_workers_conectados);
-                
+                agregar_worker_conectado(nuevo_worker);
+                log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, cantidad_workers_conectados());
                 // Señalar que hay un worker disponible
                 sem_post(contador_workers_disponibles);
 

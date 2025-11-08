@@ -9,8 +9,14 @@ void *atender_conexion_worker(void *worker_ptr) {
 
     t_worker *worker = (t_worker*)worker_ptr;
     int fd_worker = worker -> fd_worker;
-    // Intentar asignar query inmediatamente si hay alguna esperando
-    asignar_query_a_worker_disponible();
+    
+    // Señalizar al planificador que hay worker disponible
+    if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
+        sem_post(contador_workers_disponibles);
+    } else if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+        sem_post(contador_prioridades);
+    }
+    
     // Bucle principal para atender peticiones del Worker
     while (1) {
         t_paquete *paquete = recibir_paquete(fd_worker);
@@ -65,7 +71,6 @@ void eliminar_worker(t_worker* worker) {
         if (query_interrumpida != NULL) {
             // Marcar como error por desconexión
             query_interrumpida->fue_desalojada = true;
-            
             // Establecer timestamp de fin (con error)
             if (query_interrumpida->tiempo_fin_ejecucion != NULL) {
                 temporal_destroy(query_interrumpida->tiempo_fin_ejecucion);
@@ -73,11 +78,10 @@ void eliminar_worker(t_worker* worker) {
             query_interrumpida->tiempo_fin_ejecucion = temporal_create();
             // Mover a cola EXIT (aunque sea con error)
             monitor_push(&cola_exit, query_interrumpida);
-            
             log_error(logger_master, "Query %d movida a EXIT por desconexión del Worker %d", 
                      query_id, worker->worker_id);
 
-            notificar_query_finalizada_error(query_id);
+            notificar_query_finalizada_error_del_worker(query_id);
         } else {
             log_error(logger_master, "No se encontró Query %d en cola EXEC para Worker %d", 
                      query_id, worker->worker_id);

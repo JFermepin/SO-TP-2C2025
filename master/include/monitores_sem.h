@@ -31,7 +31,7 @@ extern t_monitor_cola cola_exit;
 extern t_list* workers_conectados;
 
 // Semáforos contadores para planificación
-extern sem_t* contador_replanificacion; // Semaforo para controlar replanificación
+extern sem_t* contador_prioridades; // Semaforo para controlar replanificación
 extern sem_t* contador_queries_pendientes; // Nueva query disponible para planificar
 extern sem_t* contador_workers_disponibles; // Worker libre disponible
 
@@ -56,12 +56,17 @@ void inicializar_semaforos();
 void destruir_semaforos_planificacion();
 
 // Funciones variables globales
+/*
 uint32_t aumentarNivelMultiprogramacion();
 uint32_t disminuirNivelMultiprogramacion();
-
 uint32_t aumentarNivelMultiprocesamiento();
 uint32_t disminuirNivelMultiprocesamiento();
-
+*/
 uint32_t generar_query_id();
+
+// Funciones para manejar workers conectados
+void agregar_worker_conectado(t_worker* worker);
+void eliminar_worker_conectado(t_worker* worker);
+uint32_t cantidad_workers_conectados();
 
 #endif

@@ -10,7 +10,6 @@ void *atender_conexion_query_control(void *query_ptr) {
     
     // Encolar la query para que empiece a ejecutarse
     encolar_query(query);
-    
     // El Query Control solo recibe mensajes (lecturas y finalización)
     // Si se desconecta, este recv() retornará NULL y cancelamos la query
     char buffer[1];
@@ -41,17 +40,9 @@ void cancelar_query(uint32_t query_id) {
     // Buscar en EXEC y liberar worker
     query = buscar_y_remover_query_por_id(&cola_exec, query_id);
     if (query != NULL) {
-        // Liberar worker
+        query->fd_query_control = -1; // Marcar como desconectada
         t_worker* worker = buscar_worker_por_id(query->worker_id);
-        if (worker != NULL) {
-            worker->ocupado = false;
-            worker->query_actual_id = 0;
-            worker->prioridad_query_actual = 0;
-            asignar_query_a_worker_disponible(); // Asignar siguiente
-        }
-        
-        monitor_push(&cola_exit, query);
-        log_trace(logger_master, "Query %d cancelada desde EXEC", query_id);
+        enviar_desalojo_a_worker(worker, query_id);
     }
 }
 
