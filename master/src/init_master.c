@@ -39,12 +39,38 @@ void inicializar_config_master(){
 
 void inicializar_hilo_planificador() {
     pthread_t tid_planificador;
-    
-    if (pthread_create(&tid_planificador, NULL, hilo_planificador, NULL) != 0) {
-        log_error(logger_master, "Error creando el hilo planificador");
+    pthread_t tid_aging;
+
+    if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
+        if (pthread_create(&tid_planificador, NULL, hilo_planificadorFIFO, NULL) != 0) {
+            log_error(logger_master, "Error creando el hilo planificador");
+            exit(EXIT_FAILURE);
+        }
+        
+    } else if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+        if (pthread_create(&tid_planificador, NULL, hilo_planificadorPRIORIDADES, NULL) != 0) {
+            log_error(logger_master, "Error creando el hilo planificador");
+            exit(EXIT_FAILURE);
+        }
+        
+        // Crear hilo de aging solo para PRIORIDADES y si está habilitado
+        int tiempo_aging_ms = atoi(TIEMPO_AGING);
+        if (tiempo_aging_ms > 0) {
+            if (pthread_create(&tid_aging, NULL, hilo_aging, NULL) != 0) {
+                log_error(logger_master, "Error creando el hilo de aging");
+                exit(EXIT_FAILURE);
+            }
+            pthread_detach(tid_aging);
+            log_trace(logger_master, "Hilo de aging creado e iniciado con intervalo %d ms", tiempo_aging_ms);
+        } else {
+            log_trace(logger_master, "Aging deshabilitado - TIEMPO_AGING configurado en %d ms", tiempo_aging_ms);
+        }
+        
+    } else {
+        log_error(logger_master, "Algoritmo de planificación no reconocido: %s", ALGORITMO_PLANIFICACION);
         exit(EXIT_FAILURE);
     }
     
     pthread_detach(tid_planificador);
-    log_info(logger_master, "Hilo planificador creado e iniciado");
+    log_trace(logger_master, "Hilo planificador creado e iniciado");
 }

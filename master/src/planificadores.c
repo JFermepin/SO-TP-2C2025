@@ -1,5 +1,6 @@
 #include "../include/planificadores.h"
 #include "../include/monitores_sem.h"
+#include "../include/comunicacion.h"
 
 //tipo_planificacion planificacion_actual = NULL;
 uint32_t contador_query = 0;
@@ -9,36 +10,37 @@ uint32_t nivel_multiprocesamiento = 0;
 
 // ============ HILO PLANIFICADOR SIN ESPERA ACTIVA ============
 
-void* hilo_planificador(void* arg) {
-    log_info(logger_master, "Hilo planificador iniciado - esperando eventos");
-    
+void* hilo_planificadorFIFO(void* arg) {
+    log_info(logger_master, "Hilo planificador FIFO iniciado - esperando eventos");
+
     while (true) {
         log_trace(logger_master, "Planificador esperando nueva query o worker disponible...");
-        
         // Esperar hasta que haya al menos una query pendiente
         sem_wait(contador_queries_pendientes);
-        
         // Esperar hasta que haya al menos un worker disponible  
         sem_wait(contador_workers_disponibles);
+    
+        log_trace(logger_master, "Planificador activado - asignando query a worker");
         
-        log_debug(logger_master, "Planificador activado - hay query y worker disponibles");
+        // Los semáforos garantizan que hay query y worker disponibles
+        asignar_query_fifo();
+    }
+    
+    return NULL;
+}
+
+void* hilo_planificadorPRIORIDADES(void* arg) {
+    log_info(logger_master, "Hilo planificador PRIORIDADES iniciado - esperando eventos");
+
+    while (true) {
+        log_trace(logger_master, "Planificador esperando evento de replanificación...");
         
-        // Verificar que realmente hay queries y workers
-        if (monitor_size(&cola_ready) > 0) {
-            t_worker* worker = buscar_worker_disponible();
-            if (worker != NULL) {
-                log_info(logger_master, "Planificador asignando query a worker disponible");
-                asignar_query_a_worker_disponible();
-            } else {
-                // No hay worker realmente disponible, volver a señalar
-                log_warning(logger_master, "Falsa alarma - no hay worker disponible");
-                sem_post(contador_queries_pendientes); // Devolver señal
-            }
-        } else {
-            // No hay queries realmente disponibles, volver a señalar
-            log_warning(logger_master, "Falsa alarma - no hay queries disponibles");
-            sem_post(contador_workers_disponibles); // Devolver señal
-        }
+        sem_wait(contador_prioridades); //espera un suceso para replanificar
+    
+        log_trace(logger_master, "Planificador activado - evaluando asignaciones");
+        
+        // Asignar queries según prioridad (maneja disponibilidad internamente)
+        replanificar_prioridades();
     }
     
     return NULL;
@@ -105,9 +107,6 @@ void encolar_query_fifo(t_query* query) {
     
     // Señalar que hay query disponible
     sem_post(contador_queries_pendientes);
-    
-    // Intentar asignar inmediatamente si hay worker disponible
-    asignar_query_a_worker_disponible();
 }
 
 // TODO
@@ -119,86 +118,62 @@ void encolar_query_prioridades(t_query* query) {
     monitor_ordenar_por_prioridad(&cola_ready);
     
     // Señalar que hay query disponible
-    sem_post(contador_queries_pendientes);
+    sem_post(contador_prioridades);
     
     log_info(logger_master, "Query %d encolada en READY (PRIORIDADES). Total en cola: %d", 
              query->id, monitor_size(&cola_ready));
-    
-    // Intentar asignar inmediatamente si hay worker disponible
-    asignar_query_a_worker_disponible();
-}
-
-// Función principal para asignar query según algoritmo
-void asignar_query_a_worker_disponible() {
-    if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
-        asignar_query_fifo();
-    } else if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
-        asignar_query_prioridades();
-    } else {
-        log_error(logger_master, "Algoritmo de planificación no reconocido: %s", ALGORITMO_PLANIFICACION);
-        // Por defecto usar FIFO
-        asignar_query_fifo();
-    }
 }
 
 void asignar_query_fifo() {
-    if (monitor_size(&cola_ready) == 0) {
-        return;
-    }
 
-    t_worker* worker = buscar_worker_disponible();
-    if (worker == NULL) {
-        log_trace(logger_master, "No hay workers disponibles. Queries en espera: %d", 
-                  monitor_size(&cola_ready));
-        return;
-    }
-    // Tomar la primera query de la cola READY (FIFO)
     t_query* query = monitor_pop(&cola_ready);
     if (query == NULL) {
+        log_warning(logger_master, "No hay query en READY - señalización incorrecta");
+        return;
+    }
+    
+    t_worker* worker = buscar_worker_disponible();
+    if (worker == NULL) {
+        log_warning(logger_master, "No hay worker disponible - señalización incorrecta");
+        // Devolver query a la cola
+        monitor_push(&cola_ready, query);
         return;
     }
     
     ejecutar_query_en_worker(worker, query);
 }
 
-// PRIORIDADES: Puede desalojar si es necesario
-void asignar_query_prioridades() {
+// PRIORIDADES: Replanifica según prioridades, puede desalojar si es necesario
+void replanificar_prioridades() {
     // Si no hay queries pendientes, salir
     if (monitor_size(&cola_ready) == 0) {
         return;
     }
     
     // Obtener la query de mayor prioridad (primera en cola ordenada)
+    monitor_ordenar_por_prioridad(&cola_ready);
     t_query* query_ready = (t_query*)list_get(cola_ready.cola->lista_querys, 0);
     if (query_ready == NULL) {
         return;
     }
-    
     // Buscar worker disponible
     t_worker* worker = buscar_worker_disponible();
     if (worker != NULL) {
-        // Hay worker libre, asignar normalmente
+        // Hay worker libre, asignar inmediatamente
         t_query* query = monitor_pop(&cola_ready);
         ejecutar_query_en_worker(worker, query);
         return;
     }
-    
     // No hay workers libres, verificar si puede desalojar
     t_worker* worker_a_desalojar = buscar_worker_para_desalojar(query_ready->prioridad);
     if (worker_a_desalojar != NULL) {
-        log_info(logger_master, "Desalojando Query %d (prioridad %d) para ejecutar Query %d (prioridad %d)", 
-                 worker_a_desalojar->query_actual_id, worker_a_desalojar->prioridad_query_actual,
-                 query_ready->id, query_ready->prioridad);
-        
-        desalojar_worker(worker_a_desalojar);
-        
-        // Asignar la nueva query
-        t_query* query = monitor_pop(&cola_ready);
-        ejecutar_query_en_worker(worker_a_desalojar, query);
+        enviar_desalojo_a_worker(worker_a_desalojar, worker_a_desalojar->query_actual_id);
+        // La query nueva se asignará cuando el worker responda con QUERY_DESALOJADA
     } else {
-        log_debug(logger_master, "No se puede desalojar. Query %d debe esperar", query_ready->id);
+        log_trace(logger_master, "No se puede desalojar. Query %d debe esperar", query_ready->id);
     }
 }
+
 
 void ejecutar_query_en_worker(t_worker* worker, t_query* query) {
     // Establecer timestamp de inicio de ejecución
@@ -257,12 +232,11 @@ void finalizar_query_en_worker(int worker_id) {
     worker->prioridad_query_actual = 0;
     
     // Señalar que hay un worker disponible
-    sem_post(contador_workers_disponibles);
-}
-
-// Función temporal para aging (implementar después)
-void aplicar_aging_si_corresponde() {
-    // TODO: Implementar aging para algoritmo de prioridades
+    if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0)
+        sem_post(contador_workers_disponibles);
+    if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0)
+        sem_post(contador_prioridades);
+    
 }
 
 // Buscar worker que se pueda desalojar (menor prioridad)
@@ -294,13 +268,6 @@ void desalojar_worker(t_worker* worker) {
         
         // Volver a encolar en READY
         monitor_push(&cola_ready, query_desalojada);
-        
-        // Señalar que hay query disponible
-        sem_post(contador_queries_pendientes);
-        if (strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
-            monitor_ordenar_por_prioridad(&cola_ready);
-        }
-        
         log_info(logger_master, "Query %d desalojada del Worker %d", 
                  worker->query_actual_id, worker->worker_id);
     }
@@ -311,14 +278,80 @@ void desalojar_worker(t_worker* worker) {
     worker->prioridad_query_actual = 0;
 }
 
-// Procesar query desalojada desde worker
-void procesar_query_desalojada(t_worker* worker, t_paquete* paquete) {
-    log_info(logger_master, "Query %d desalojada del Worker %d", worker->query_actual_id, worker->worker_id);
+// Logica de AGING
+void aplicar_aging_a_cola_ready() {
+    pthread_mutex_lock(cola_ready.mutex);
+    bool hubo_cambios = false;
     
-    // Desalojar el worker (mover query de EXEC a READY)
-    desalojar_worker(worker);
+    for (int i = 0; i < list_size(cola_ready.cola->lista_querys); i++) {
+        t_query* query = (t_query*)list_get(cola_ready.cola->lista_querys, i);
+        
+        // Verificar si debe aplicarse aging a esta query
+        if (debe_aplicar_aging(query)) {
+            aplicar_aging_a_query(query);
+            hubo_cambios = true;
+        }
+    }
     
-    // El worker queda disponible pero la query vuelve a READY
-    // Ya se envió señal en desalojar_worker()
+    if (hubo_cambios) {
+        // Reordenar cola READY después de aplicar aging
+        monitor_ordenar_por_prioridad(&cola_ready);
+        
+        // Señalizar al planificador de prioridades
+        sem_post(contador_prioridades);
+        
+        log_trace(logger_master, "Aging aplicado - cola READY reordenada");
+    }
+    
+    pthread_mutex_unlock(cola_ready.mutex);
 }
+
+// Verificar si una query necesita aging
+bool debe_aplicar_aging(t_query* query) {
+    if (query->tiempo_ultimo_aging == NULL) {
+        // Primera vez - inicializar timestamp
+        query->tiempo_ultimo_aging = temporal_create();
+        return false;
+    }
+    
+    // Calcular tiempo transcurrido desde último aging
+    int tiempo_transcurrido = temporal_gettime(query->tiempo_ultimo_aging);
+    int tiempo_aging_ms = atoi(TIEMPO_AGING);
+    
+    return tiempo_transcurrido >= tiempo_aging_ms;
+}
+
+// Aplicar aging a una query específica
+void aplicar_aging_a_query(t_query* query) {
+    // Reducir prioridad en 1 (mínimo 0)
+    if (query->prioridad > 0) {
+        query->prioridad -= 1;
+        
+        // Actualizar timestamp del último aging
+        temporal_destroy(query->tiempo_ultimo_aging);
+        query->tiempo_ultimo_aging = temporal_create();
+    } else {
+        // Ya está en prioridad máxima (0), solo actualizar timestamp
+        temporal_destroy(query->tiempo_ultimo_aging);
+        query->tiempo_ultimo_aging = temporal_create();
+        
+    }
+}
+
+// Hilo de aging que se ejecuta periódicamente
+void* hilo_aging(void* arg) {
+    int tiempo_aging_ms = atoi(TIEMPO_AGING);
+    while (true) {
+        // Dormir por el intervalo configurado
+        usleep(tiempo_aging_ms * 1000); // usleep usa microsegundos
+        
+        // Aplicar aging si hay queries en READY
+        if (monitor_size(&cola_ready) > 0) {
+            aplicar_aging_a_cola_ready();
+        }
+    }
+    return NULL;
+}
+
+
 
