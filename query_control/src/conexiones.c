@@ -1,47 +1,76 @@
 #include "../include/conexiones.h"
 
-void inicializar_conexiones_query_control() {
-    conectarse_a_master();
+int inicializar_conexiones_query_control() {
+    if(conectarse_a_master() == -1)
+        return -1;
+    return 0;
 }
 
-void conectarse_a_master() {
+int conectarse_a_master() {
 
-    log_info(logger_query_control, "Conectandose a Master...");
+    log_debug(logger_query_control, "Conectandose a Master...");
 
-    // Conectar como cliente a Storage
+    // Conectar como cliente a Master
     int fd_servidor = crear_conexion(IP_MASTER, PUERTO_MASTER, logger_query_control);
+    if(fd_servidor == -1) {
+        log_error(logger_query_control, "No se pudo conectar con el Master %s:%s", IP_MASTER, PUERTO_MASTER);
+        return -1;
+    }
 
-    // Enviar Handshake a Master (Prioridad y ID)
-    handshake(fd_servidor);
-    log_info(logger_query_control, "Solicitud de ejecución de Query enviada al Master. Path: %s. Prioridad: %d", PATH, PRIORIDAD);
+    log_info(logger_query_control, "## Conexión al Master exitosa. IP: %s, Puerto: %s", IP_MASTER, PUERTO_MASTER);
+
+    // Enviar Handshake a Master (Prioridad e ID)
+    if(handshake(fd_servidor) == -1) {
+        log_error(logger_query_control, "Error al realizar handshake con Master");
+        close(fd_servidor);
+        return -1;
+    }
+
+    log_info(logger_query_control, "## Solicitud de ejecución de Query: %s, prioridad: %d", QUERY_PATH, PRIORIDAD);
 
     // Reservar memoria para pasar el socket al hilo
     socket_master = malloc(sizeof(int));
+    if(socket_master == NULL) {
+        log_error(logger_query_control, "Error al reservar memoria para el socket del Master");
+        close(fd_servidor);
+        return -1;
+    }
+
     *socket_master = fd_servidor;
 
-    atender_conexion_master(); // No es necesario crear un hilo aparte.
+    if(atender_conexion_master() == -1) { // No es necesario crear un hilo aparte.
+        log_error(logger_query_control, "Error al atender conexión con Master");
+        close(fd_servidor);
+        free(socket_master);
+        return -1;
+    }
+
+    return 0;
 }
 
-void *atender_conexion_master() {
+int atender_conexion_master() {
+    int seguir = 1;
+    int exit_code = 0;
 
     // Bucle principal para atender peticiones del Master
-    while(1) {
+    while(seguir) {
         t_paquete *paquete = recibir_paquete(*socket_master);
-
         if(paquete == NULL) {
             log_error(logger_query_control, "Error al recibir paquete de Master o cliente desconectado");
+            exit_code = -1;
             break;
         }
 
         switch(paquete->opcode) {
         case LECTURA:
-            log_info(logger_query_control, "Lectura realizada: Archivo <File:Tag>, contenido: <CONTENIDO>"); // TODO
+            log_info(logger_query_control, "## Lectura realizada: File <File:Tag>, contenido: <CONTENIDO>"); // TODO
+            break;
         case FIN_QUERY:
-            log_info(logger_query_control, "Query Finalizada - <MOTIVO>"); // TODO
-            // Alguna funcion de exit para desconectar del master de manera correcta
+            log_info(logger_query_control, "## Query Finalizada - <MOTIVO>"); // TODO
+            seguir = 0;
+            break;
         default:
-            log_info(logger_query_control, "Operación recibida: %d", paquete->opcode);
-            // log_warning(logger_query_control, "Operación no reconocida: %d", paquete->opcode);
+            log_warning(logger_query_control, "Operación no reconocida: %d", paquete->opcode);
             break;
         }
 
@@ -49,18 +78,40 @@ void *atender_conexion_master() {
     }
 
     close(*socket_master);
-    log_info(logger_query_control, "Conexión cerrada con Master");
-    return NULL;
+    log_debug(logger_query_control, "Conexión cerrada con Master");
+    return exit_code;
 }
 
-void handshake(int fd_servidor) {
+int handshake(int fd_servidor) {
     t_modulo modulo = QUERY_CONTROL;
-    t_paquete *handshake_data = crear_paquete(HANDSHAKE); // TODO: chequear error
+    t_paquete *handshake_data = crear_paquete(HANDSHAKE);
+    if(handshake_data == NULL) {
+        log_error(logger_query_control, "Error al crear paquete de handshake");
+        return -1;
+    }
 
-    cargar_int_al_buffer(handshake_data->buffer, (int)modulo); // TODO: chequear error
-    cargar_int_al_buffer(handshake_data->buffer, PRIORIDAD);   // TODO: chequear error
-    cargar_string_al_buffer(handshake_data->buffer, PATH);     // TODO: chequear error
+    if(cargar_int_al_buffer(handshake_data->buffer, (int)modulo) == -1) {
+        log_error(logger_query_control, "Error al cargar modulo en buffer");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+    if(cargar_int_al_buffer(handshake_data->buffer, PRIORIDAD) == -1) {
+        log_error(logger_query_control, "Error al cargar prioridad en buffer");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+    if(cargar_string_al_buffer(handshake_data->buffer, QUERY_PATH) == -1) {
+        log_error(logger_query_control, "Error al cargar path en buffer");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
 
-    enviar_paquete(handshake_data, fd_servidor); // TODO: chequear error
+    if(enviar_paquete(handshake_data, fd_servidor) == -1) {
+        log_error(logger_query_control, "Error al enviar paquete de handshake");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+
     destruir_paquete(handshake_data);
+    return 0;
 }
