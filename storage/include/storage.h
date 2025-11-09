@@ -2,7 +2,6 @@
 #define STORAGE_H_
 
 #include "gestor_storage.h"
-#include "init_storage.h"
 
 // Variables generales
 int q_workers = 0;
@@ -18,9 +17,24 @@ char *PUNTO_MONTAJE;
 char *RETARDO_OPERACION;
 char *RETARDO_ACCESO_BLOQUE;
 char *LOG_LEVEL;
-// variables del superblock
+
+// Variables del superblock
 int BLOCK_SIZE;
 int FS_SIZE;
+int BLOCK_COUNT;
+
+// PATHS DE USO RECURRENTE
+char *PATH_BITMAP;
+char *PATH_BLOCKS_HASH;
+char *PATH_FILES;
+char *PATH_PHYSICAL_BLOCKS;
+
+// BITMAP
+t_bitarray *bitmap;
+
+// TABLA HASH
+t_config *tabla_hash;
+
 // FDs
 int fd_storage;
 

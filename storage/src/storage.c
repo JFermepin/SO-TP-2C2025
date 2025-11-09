@@ -1,4 +1,5 @@
 #include "../include/storage.h"
+#include "../include/init_storage.h"
 
 int main(int argc, char *argv[]) {
 
