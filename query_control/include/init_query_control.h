@@ -3,8 +3,8 @@
 
 #include "gestor_query_control.h"
 
-void inicializar_query_control();
-void inicializar_logger_query_control();
-void inicializar_config_query_control();
+int inicializar_query_control(const char *config_path);
+int inicializar_logger_query_control();
+int inicializar_config_query_control(const char *config_path);
 
 #endif

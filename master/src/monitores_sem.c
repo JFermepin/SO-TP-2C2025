@@ -8,7 +8,7 @@ pthread_mutex_t mutex_nivel_multiprocesamiento;
 pthread_mutex_t mutex_workers_conectados;
 
 // Semáforos contadores para planificación
-sem_t* contador_replanificacion;
+sem_t* contador_prioridades;
 sem_t* contador_queries_pendientes;
 sem_t* contador_workers_disponibles;
 
@@ -23,12 +23,12 @@ void inicializar_semaforos(){
     pthread_mutex_init(&mutex_workers_conectados, NULL);
     
     // Inicializar semáforos contadores para planificación
-    contador_replanificacion = malloc(sizeof(sem_t));
+    contador_prioridades = malloc(sizeof(sem_t));
     contador_queries_pendientes = malloc(sizeof(sem_t));
     contador_workers_disponibles = malloc(sizeof(sem_t));
     
     // Valor inicial 0 - no hay queries ni workers al inicio
-    sem_init(contador_replanificacion, 0, 0);
+    sem_init(contador_prioridades, 0, 0);
     sem_init(contador_queries_pendientes, 0, 0);
     sem_init(contador_workers_disponibles, 0, 0);
     
@@ -52,6 +52,34 @@ void inicializar_monitores(void) {
     
     // Inicializar lista de workers conectados
     workers_conectados = list_create();
+}
+
+uint32_t cantidad_workers_conectados() {
+    pthread_mutex_lock(&mutex_workers_conectados);
+    uint32_t cantidad = list_size(workers_conectados);
+    pthread_mutex_unlock(&mutex_workers_conectados);
+    return cantidad;
+}
+
+void agregar_worker_conectado(t_worker* worker) {
+    pthread_mutex_lock(&mutex_workers_conectados);
+    list_add(workers_conectados, worker);
+    pthread_mutex_unlock(&mutex_workers_conectados);
+}
+
+void eliminar_worker_conectado(t_worker* worker_a_eliminar) {
+    pthread_mutex_lock(&mutex_workers_conectados);
+    
+    // Buscar y eliminar el worker por ID
+    for (int i = 0; i < list_size(workers_conectados); i++) {
+        t_worker* worker = (t_worker*)list_get(workers_conectados, i);
+        if (worker->worker_id == worker_a_eliminar->worker_id) {
+            list_remove_and_destroy_element(workers_conectados, i, free);
+            break;
+        }
+    }
+    
+    pthread_mutex_unlock(&mutex_workers_conectados);
 }
 
 uint32_t aumentarNivelMultiprogramacion() {
@@ -198,10 +226,10 @@ void monitor_destroy(t_monitor_cola *monitor) {
 }
 
 void destruir_semaforos_planificacion() {
-    if (contador_replanificacion != NULL) {
-        sem_destroy(contador_replanificacion);
-        free(contador_replanificacion);
-        contador_replanificacion = NULL;
+    if (contador_prioridades != NULL) {
+        sem_destroy(contador_prioridades);
+        free(contador_prioridades);
+        contador_prioridades = NULL;
     }
     
     if (contador_queries_pendientes != NULL) {
