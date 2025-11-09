@@ -1,0 +1,64 @@
+#include "../include/bitmap.h"
+
+void crear_bitmap() {
+    int tam_bitmap = (BLOCK_COUNT + 7) / 8; // Tamaño del bitmap en bytes (redondeado hacia arriba)
+
+    // Crear el archivo
+    FILE *archivo_bitmap = fopen(PATH_BITMAP, "wb+");
+    if(archivo_bitmap == NULL) {
+        log_error(logger_storage, "Error al crear bitmap.bin");
+        abort();
+    }
+
+    int fd = fileno(archivo_bitmap);
+    if(fd == -1) {
+        log_error(logger_storage, "Error al obtener el descriptor de archivo de bitmap.bin");
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    // Ajustar el tamaño del archivo
+    if(ftruncate(fd, tam_bitmap) == -1) {
+        log_error(logger_storage, "Error al ajustar el tamaño de bitmap.bin");
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    // Mapear el archivo a memoria
+    void *mapeo = mmap(NULL, tam_bitmap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if(mapeo == MAP_FAILED) {
+        log_error(logger_storage, "Error al mapear bitmap.bin a memoria");
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    // Inicializar todos los bits en 0 (bloques libres)
+    memset(mapeo, 0, tam_bitmap);
+
+    // Crear el bitarray
+    bitmap = bitarray_create_with_mode(mapeo, tam_bitmap, MSB_FIRST);
+    if(bitmap == NULL) {
+        log_error(logger_storage, "Error al crear el bitarray para el bitmap");
+        munmap(mapeo, tam_bitmap);
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    // Sincronizar los cambios
+    if(msync(mapeo, tam_bitmap, MS_SYNC) == -1) {
+        log_error(logger_storage, "Error al sincronizar el bitmap con el archivo");
+    }
+
+    log_info(logger_storage, "Bitmap creado con %d bloques (%d bytes)", BLOCK_COUNT, tam_bitmap);
+}
+
+int buscar_bloque_libre() {
+    for(int i = 0; i < BLOCK_COUNT; i++) {
+        if(bitarray_test_bit(bitmap, i) == 0) {
+            log_info(logger_storage, "Bloque libre encontrado: %d", i);
+            return i;
+        }
+    }
+    log_info(logger_storage, "No se encontraron bloques libres");
+    return -1;
+}
