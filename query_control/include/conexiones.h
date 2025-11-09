@@ -1,6 +1,6 @@
 #include "gestor_query_control.h"
 
-void inicializar_conexiones_query_control();
-void conectarse_a_master();
-void* atender_conexion_master();
-void handshake(int);
+int inicializar_conexiones_query_control();
+int conectarse_a_master();
+int atender_conexion_master();
+int handshake(int);
