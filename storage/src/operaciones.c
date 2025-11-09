@@ -32,6 +32,7 @@ t_opcode crear_file(char *nombre, char *tag) {
             }
 
             char *path_metadata = string_from_format("%s/metadata.config", path_tag);
+            char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
 
             // Creamos el archivo metadata.config y lo inicializamos
             FILE *archivo_metadata = fopen(path_metadata, "w");
@@ -49,6 +50,14 @@ t_opcode crear_file(char *nombre, char *tag) {
             config_set_value(config_metadata, "ESTADO", "WORK_IN_PROGRESS");
             config_save(config_metadata);
 
+            // Creamos el directorio de bloques lógicos
+            if(mkdir(path_logical_blocks, 0777) == -1) {
+                log_error(logger_storage, "Error creando el espacio logico para el tag %s del file %s: %s", tag, nombre, strerror(errno));
+                free(path_file);
+                free(path_tag);
+                abort();
+            }
+
             log_info(logger_storage, "FILE:TAG %s:%s creado correctamente", nombre, tag);
 
             config_destroy(config_metadata);
@@ -56,6 +65,7 @@ t_opcode crear_file(char *nombre, char *tag) {
             free(path_metadata);
             free(path_file);
             free(path_tag);
+            free(path_logical_blocks);
 
             return OK;
 
@@ -74,19 +84,129 @@ t_opcode crear_file(char *nombre, char *tag) {
     }
 }
 
-// t_opcode truncar_file(char *nombre, char *tag, int tamanio_nuevo) {
-//     char *path_tag = string_from_format("%s/%s/%s/", PATH_FILES, nombre, tag);
-//     if(existe_directorio(path_tag)) {
-//         formatear_directorio(path_tag, NULL);
-//         log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente", nombre, tag);
-//         free(path_tag);
-//         return OK;
-//     } else {
-//         log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", nombre, tag);
-//         free(path_tag);
-//         return FILE_TAG_NOT_FOUND;
-//     }
-// }
+t_opcode truncar_file(char *nombre, char *tag, int tamanio_nuevo) {
+
+    // Validación inicial
+    if(tamanio_nuevo < 0 || tamanio_nuevo % BLOCK_SIZE != 0) {
+        log_error(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. Tamaño nuevo inválido: %d", nombre, tag, tamanio_nuevo);
+        return NOT_ENOUGH_SPACE;
+    }
+
+    char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, nombre, tag);
+
+    if(!existe_directorio(path_tag)) {
+        log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", nombre, tag);
+        free(path_tag);
+        return FILE_TAG_NOT_FOUND;
+    }
+
+    // Abrir metadata
+    char *path_metadata = string_from_format("%s/metadata.config", path_tag);
+    t_config *config_metadata = config_create(path_metadata);
+
+    // Si está committeado, no se puede truncar
+    char *estado = config_get_string_value(config_metadata, "ESTADO");
+    if(strcmp(estado, "COMMITED") == 0) {
+        log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", nombre, tag);
+        free(path_tag);
+        free(path_metadata);
+        config_destroy(config_metadata);
+        return WRITING_NOT_ALLOWED;
+    }
+
+    int tamanio_actual = config_get_int_value(config_metadata, "TAMAÑO");
+    char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
+
+    int bloques_actuales = tamanio_actual / BLOCK_SIZE;
+    int bloques_nuevos = tamanio_nuevo / BLOCK_SIZE;
+
+    // --- CASO 1: TRUNCAR A UN TAMAÑO MENOR ---
+    if(bloques_nuevos < bloques_actuales) {
+        log_info(logger_storage, "Reduciendo tamaño del FILE:TAG %s:%s de %d a %d bytes", nombre, tag, tamanio_actual, tamanio_nuevo);
+
+        for(int i = bloques_nuevos; i < bloques_actuales; i++) {
+
+            char *nro_fisico = string_array_pop(bloques_fisicos);
+
+            // Path al bloque físico
+            char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(nro_fisico));
+
+            // Path al bloque lógico
+            char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
+
+            // Eliminar el hard link del bloque lógico
+            unlink(path_bloque_logico);
+
+            // Chequear si nadie más referencia al bloque físico
+            struct stat st;
+            if(stat(path_bloque_fisico, &st) == 0) {
+                if(st.st_nlink == 1) {
+                    // Nadie más lo usa → liberar en bitmap
+                    bitarray_clean_bit(bitmap, atoi(nro_fisico));
+                    log_info(logger_storage, "Bloque físico %d liberado", atoi(nro_fisico));
+                }
+            }
+
+            remove(path_bloque_logico);
+            free(path_bloque_fisico);
+            free(path_bloque_logico);
+            free(nro_fisico);
+        }
+
+        // Truncar el array de bloques en metadata
+        char *bloques_texto = string_from_array(bloques_fisicos);
+        config_set_value(config_metadata, "BLOCKS", bloques_texto);
+        free(bloques_texto);
+    }
+
+    // --- CASO 2: TRUNCAR A UN TAMAÑO MAYOR ---
+    else if(bloques_nuevos > bloques_actuales) {
+        log_info(logger_storage, "Ampliando tamaño del FILE:TAG %s:%s de %d a %d bytes", nombre, tag, tamanio_actual, tamanio_nuevo);
+
+        for(int i = bloques_actuales; i < bloques_nuevos; i++) {
+
+            // Path al bloque fisico 0
+            char *path_bloque_fisco_0 = string_from_format("%s/block0000.dat", PATH_PHYSICAL_BLOCKS);
+
+            // Path al bloque lógico nuevo
+            char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
+
+            link(path_bloque_fisco_0, path_bloque_logico);
+
+            // Asignar el bloque físico 0 (no committeado)
+            string_array_push(&bloques_fisicos, string_itoa(0));
+
+            free(path_bloque_fisco_0);
+            free(path_bloque_logico);
+        }
+
+        bitarray_set_bit(bitmap, 0);
+
+        char *bloques_texto = string_from_array(bloques_fisicos);
+        config_set_value(config_metadata, "BLOCKS", bloques_texto);
+        free(bloques_texto);
+
+    }
+
+    // --- CASO 3: TAMAÑO IGUAL ---
+    else {
+        log_info(logger_storage, "Truncamiento del FILE:TAG %s:%s no realizado. Tamaño ya era %d bytes.", nombre, tag, tamanio_actual);
+    }
+
+    // Actualizar tamaño en metadata
+    config_set_value(config_metadata, "TAMAÑO", string_itoa(tamanio_nuevo));
+    config_save(config_metadata);
+
+    log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente a %d bytes", nombre, tag, tamanio_nuevo);
+
+    // Liberar memoria
+    free(path_tag);
+    free(path_metadata);
+    string_array_destroy(bloques_fisicos);
+    config_destroy(config_metadata);
+
+    return OK;
+}
 
 /*********************************************/
 // Funciones auxiliares
@@ -102,4 +222,20 @@ bool existe_archivo(char *path) {
     struct stat st;
     bool existe = (stat(path, &st) == 0 && S_ISREG(st.st_mode));
     return existe;
+}
+char *string_from_array(char **array) {
+
+    char *resultado = string_new();
+    string_append(&resultado, "[");
+
+    while(!string_array_is_empty(array)) {
+        char *elemento = string_array_pop(array);
+        string_append(&resultado, elemento);
+        if(string_array_size(array) >= 1)
+            string_append(&resultado, ",");
+        free(elemento);
+    }
+
+    string_append(&resultado, "]");
+    return resultado; // el caller debe hacer free(resultado)
 }
