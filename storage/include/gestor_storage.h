@@ -38,8 +38,8 @@ extern char *RETARDO_ACCESO_BLOQUE;
 extern char *LOG_LEVEL;
 
 // BLOCK Y FS
-extern int BLOCK_SIZE;
 extern int FS_SIZE;
+extern int BLOCK_SIZE;
 extern int BLOCK_COUNT;
 
 // PATHS DE USO RECURRENTE
