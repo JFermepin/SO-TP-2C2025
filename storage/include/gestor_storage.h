@@ -9,6 +9,7 @@
 #include "../../utils/src/servidor/servidor.h"
 #include <commons/bitarray.h>
 #include <commons/config.h>
+#include <commons/crypto.h>
 #include <commons/log.h>
 #include <commons/string.h>
 #include <dirent.h>
@@ -23,7 +24,7 @@
 #include <unistd.h>
 
 // Variables generales
-extern int q_workers;
+extern int Q_WORKERS;
 
 // Logger y config
 extern t_log *logger_storage;

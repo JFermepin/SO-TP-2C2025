@@ -4,7 +4,7 @@
 #include "gestor_storage.h"
 
 // Variables generales
-int q_workers = 0;
+int Q_WORKERS = 0;
 
 // Logger y config
 t_log *logger_storage;

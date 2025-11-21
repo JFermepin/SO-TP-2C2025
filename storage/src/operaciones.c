@@ -120,10 +120,10 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
         for(int i = bloques_nuevos; i < bloques_actuales; i++) {
 
-            char *nro_fisico = string_array_pop(bloques_fisicos);
+            char *bloque_fisico = string_array_pop(bloques_fisicos);
 
             // Path al bloque físico
-            char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(nro_fisico));
+            char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
 
             // Path al bloque lógico
             char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
@@ -136,15 +136,15 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
             if(stat(path_bloque_fisico, &st) == 0) {
                 if(st.st_nlink == 1) {
                     // Nadie más lo usa → liberar en bitmap
-                    bitarray_clean_bit(bitmap, atoi(nro_fisico));
-                    log_info(logger_storage, "Bloque físico %d liberado", atoi(nro_fisico));
+                    bitarray_clean_bit(bitmap, atoi(bloque_fisico));
+                    log_info(logger_storage, "Bloque físico %d liberado", atoi(bloque_fisico));
                 }
             }
 
             remove(path_bloque_logico);
             free(path_bloque_fisico);
             free(path_bloque_logico);
-            free(nro_fisico);
+            free(bloque_fisico);
         }
 
         // Truncar el array de bloques en metadata
@@ -174,7 +174,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
             free(path_bloque_logico);
         }
 
-        bitarray_set_bit(bitmap, 0);
+        bitarray_set_bit(bitmap, 0); // Marcar bloque 0 como usado
 
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
@@ -204,6 +204,15 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
 t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino) {
 
+    char *path_tag_origen = string_from_format("%s/%s/%s", PATH_FILES, file_origen, tag_origen);
+
+    // Validación inicial (que exista)
+    if(!existe_path(path_tag_origen)) {
+        log_warning(logger_storage, "Tagueo desde %s:%s a %s:%s detenido. FILE:TAG origen no encontrado", file_origen, tag_origen, file_destino, tag_destino);
+        free(path_tag_origen);
+        return FILE_TAG_NOT_FOUND;
+    }
+
     // Crear el nuevo FILE:TAG
     t_opcode resultado_creacion = crear_file(file_destino, tag_destino);
 
@@ -213,7 +222,6 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     }
 
     // Tomar los datos de las estructuras del FILE:TAG origen
-    char *path_tag_origen = string_from_format("%s/%s/%s", PATH_FILES, file_origen, tag_origen);
     char *path_logical_blocks_origen = string_from_format("%s/logical_blocks/", path_tag_origen);
     char *path_metadata_origen = string_from_format("%s/metadata.config", path_tag_origen);
     t_config *config_metadata_origen = config_create(path_metadata_origen);
@@ -265,6 +273,128 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     free(path_metadata_destino);
     config_destroy(config_metadata_destino);
     string_array_destroy(bloques_fisicos_origen);
+
+    return OK;
+}
+
+t_opcode commit_file(char *file, char *tag) {
+
+    char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
+
+    // Validación inicial (que exista)
+    if(!existe_path(path_tag)) {
+        log_warning(logger_storage, "Commit del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        free(path_tag);
+        return FILE_TAG_NOT_FOUND;
+    }
+
+    // Abrir metadata
+    char *path_metadata = string_from_format("%s/metadata.config", path_tag);
+    t_config *config_metadata = config_create(path_metadata);
+
+    // Si está committeado, no hacer nada
+    char *estado = config_get_string_value(config_metadata, "ESTADO");
+    if(strcmp(estado, "COMMITED") == 0) {
+        log_info(logger_storage, "Commit del FILE:TAG %s:%s realizado. El TAG ya se encontraba en estado COMMITED", file, tag);
+        free(path_tag);
+        free(path_metadata);
+        config_destroy(config_metadata);
+        return OK;
+    }
+
+    // Bloques
+    char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
+    char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
+
+    // Recorremos los bloques logicos y revisamos la tabla hash
+    int cantidad_bloques = string_array_size(bloques_fisicos);
+
+    for(int i = 0; i < cantidad_bloques; i++) {
+
+        char *path_bloque_logico = string_from_format("%s/%06d.dat", path_logical_blocks, i);
+
+        FILE *f = fopen(path_bloque_logico, "rb");
+        if(!f) {
+            log_error(logger_storage, "No se pudo abrir el bloque logico %d en: %s", i, path_bloque_logico);
+            free(path_bloque_logico);
+            free(path_tag);
+            free(path_metadata);
+            config_destroy(config_metadata);
+            string_array_destroy(bloques_fisicos);
+            abort();
+        }
+
+        // Leer contenido completo
+        void *buffer = malloc(BLOCK_SIZE);
+        fread(buffer, 1, BLOCK_SIZE, f);
+        fclose(f);
+
+        // Calcular hash
+        char *hash = crypto_md5(buffer, BLOCK_SIZE);
+
+        free(buffer);
+
+        // Chequear si el hash está en la tabla
+        if(config_has_property(tabla_hash, hash)) {
+
+            // HASH YA EXISTE → deduplicar
+            char *bloque_preexistente = config_get_string_value(tabla_hash, hash);
+
+            // Deslinkear el bloque logico
+            unlink(path_bloque_logico);
+
+            // Liberar bloque físico actual
+            char *bloque_fisico = bloques_fisicos[i];
+            char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
+
+            // Chequear si nadie más referencia al bloque físico
+            struct stat st;
+            if(stat(path_bloque_fisico_viejo, &st) == 0) {
+                if(st.st_nlink == 1) {
+                    // Nadie más lo usa → liberar en bitmap
+                    bitarray_clean_bit(bitmap, atoi(bloque_fisico));
+                    log_info(logger_storage, "Bloque físico %d liberado", atoi(bloque_fisico));
+                }
+            }
+
+            free(path_bloque_fisico_viejo);
+
+            // Reapuntar el bloque lógico
+            char *path_bloque_fisico_nuevo = string_from_format("%s/%s.dat", PATH_PHYSICAL_BLOCKS, bloque_preexistente);
+            link(path_bloque_fisico_nuevo, path_bloque_logico);
+            bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
+
+            log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Reusado bloque físico %s", file, tag, i, bloque_preexistente);
+
+        } else {
+
+            // NUEVO HASH → agregar a tabla hash
+            char *bloque_fisico_actual = string_from_format("block%04d", atoi(bloques_fisicos[i]));
+            config_set_value(tabla_hash, hash, bloque_fisico_actual);
+
+            log_info(logger_storage, "Commit FILE:TAG %s:%s : Hash nuevo agregado para bloque físico %s", file, tag, bloque_fisico_actual);
+        }
+
+        free(path_bloque_logico);
+        free(hash);
+    }
+
+    config_save(tabla_hash);
+
+    // Actualizar estado en metadata
+    config_set_value(config_metadata, "ESTADO", "COMMITED");
+    char *bloques_texto = string_from_array(bloques_fisicos);
+    config_set_value(config_metadata, "BLOCKS", bloques_texto);
+    config_save(config_metadata);
+
+    free(bloques_texto);
+    free(path_tag);
+    free(path_metadata);
+    free(path_logical_blocks);
+    string_array_destroy(bloques_fisicos);
+    config_destroy(config_metadata);
+
+    log_info(logger_storage, "FILE:TAG %s:%s committeado correctamente", file, tag);
 
     return OK;
 }
