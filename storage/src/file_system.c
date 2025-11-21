@@ -116,10 +116,12 @@ void crear_espacio_logico() {
         abort();
     }
     // Truncarlo al tamaño de un bloque
-    if(truncar_file("initial_file", "BASE", BLOCK_SIZE) != OK) {
+    if(truncar_file("initial_file", "BASE", BLOCK_SIZE * 4) != OK) {
         log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
         abort();
     }
+
+    tag_file("initial_file", "BASE", "initial_file", "BASE_2"); // Crear el tag BASE_2 para el initial_file
 }
 
 /*********************************************/
@@ -129,8 +131,8 @@ void crear_espacio_logico() {
 // void validar_fs(){
 //     leer_superblock();
 //     validar_bitmap();
-//     validar_tabla_hash();
-//     validar_files();
+//     validar_tabla_hash(); //No se si es necesario
+//     validar_files(); //No se si es necesario
 // } // TODO
 
 void leer_superblock() {

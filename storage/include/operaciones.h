@@ -9,13 +9,13 @@
 
 t_opcode crear_file(char *, char *);
 t_opcode truncar_file(char *, char *, int);
+t_opcode tag_file(char *, char *, char *, char *);
 
 /*********************************************/
 // Funciones auxiliares
 /*********************************************/
 
-bool existe_directorio(char *);
-bool existe_archivo(char *);
+bool existe_path(char *);
 char *string_from_array(char **);
 
 #endif
