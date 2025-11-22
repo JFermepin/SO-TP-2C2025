@@ -34,8 +34,8 @@ extern t_config *config_storage;
 extern char *PUERTO_ESCUCHA;
 extern bool FRESH_START;
 extern char *PUNTO_MONTAJE;
-extern char *RETARDO_OPERACION;
-extern char *RETARDO_ACCESO_BLOQUE;
+extern int RETARDO_OPERACION;
+extern int RETARDO_ACCESO_BLOQUE;
 extern char *LOG_LEVEL;
 
 // BLOCK Y FS

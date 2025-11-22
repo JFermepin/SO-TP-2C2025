@@ -14,8 +14,8 @@ t_config *config_storage;
 char *PUERTO_ESCUCHA;
 bool FRESH_START;
 char *PUNTO_MONTAJE;
-char *RETARDO_OPERACION;
-char *RETARDO_ACCESO_BLOQUE;
+int RETARDO_OPERACION;
+int RETARDO_ACCESO_BLOQUE;
 char *LOG_LEVEL;
 
 // Variables del superblock

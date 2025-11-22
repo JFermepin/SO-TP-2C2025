@@ -6,6 +6,8 @@
 
 t_opcode crear_file(char *file, char *tag) {
 
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     char *path_file = string_from_format("%s/%s/", PATH_FILES, file);
 
     // Verificamos si el file ya existe (Es necesario chequear que el FILE existe??? Solo se usa crear_file para files de 0 y TAG para hacer tags nuevos? O se puede usar crear_file para crear un TAG dentro de un file preexistente?
@@ -78,6 +80,8 @@ t_opcode crear_file(char *file, char *tag) {
 }
 
 t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -204,6 +208,8 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
 t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino) {
 
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     char *path_tag_origen = string_from_format("%s/%s/%s", PATH_FILES, file_origen, tag_origen);
     char *path_tag_destino = string_from_format("%s/%s/%s", PATH_FILES, file_destino, tag_destino);
 
@@ -285,6 +291,8 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
 }
 
 t_opcode commit_tag(char *file, char *tag) {
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -407,6 +415,8 @@ t_opcode commit_tag(char *file, char *tag) {
 }
 
 t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -547,6 +557,8 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         }
     }
 
+    sleep(RETARDO_ACCESO_BLOQUE / 1000); // Retardo en segundos para escribir el bloque
+
     // Escribir el buffer en el bloque físico final
     FILE *f = fopen(path_bloque_fisico_final, "rb+");
     if(!f) {
@@ -577,6 +589,8 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
 
 t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
 
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
     // Validación inicial (que exista)
@@ -595,6 +609,8 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
         free(path_bloque_logico);
         return OFF_LIMITS;
     }
+
+    sleep(RETARDO_ACCESO_BLOQUE / 1000); // Retardo en segundos para leer el bloque
 
     FILE *f = fopen(path_bloque_logico, "rb");
     if(!f) {
@@ -617,6 +633,8 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
 }
 
 t_opcode eliminar_tag(char *file, char *tag) {
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
