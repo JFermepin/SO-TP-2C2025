@@ -116,7 +116,7 @@ void crear_espacio_logico() {
         abort();
     }
     // Truncarlo al tamaño de un bloque
-    if(truncar_file("initial_file", "BASE", BLOCK_SIZE * 4) != OK) {
+    if(truncar_file("initial_file", "BASE", BLOCK_SIZE) != OK) {
         log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
         abort();
     }

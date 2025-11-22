@@ -244,13 +244,13 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     // Crear los bloques lógicos del FILE destino
     for(int i = 0; i < bloques_origen; i++) {
 
-        int nro_bloque_fisico = atoi(bloques_fisicos_origen[i]);
+        int bloque_fisico = atoi(bloques_fisicos_origen[i]);
 
         // Construir paths destino
         char *path_bloque_logico = string_from_format("%s/%06d.dat", path_logical_blocks_destino, i);
 
         // Path al bloque físico real
-        char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, nro_bloque_fisico);
+        char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_fisico);
 
         // Crear hardlink: bloque lógico destino → bloque físico real
         link(path_bloque_fisico, path_bloque_logico);
@@ -364,7 +364,7 @@ t_opcode commit_file(char *file, char *tag) {
             link(path_bloque_fisico_nuevo, path_bloque_logico);
             bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
 
-            log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Reusado bloque físico %s", file, tag, i, bloque_preexistente);
+            log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Se reasigna del bloque %s al %s", file, tag, i, bloque_fisico, bloque_preexistente);
 
         } else {
 
@@ -395,6 +395,165 @@ t_opcode commit_file(char *file, char *tag) {
     config_destroy(config_metadata);
 
     log_info(logger_storage, "FILE:TAG %s:%s committeado correctamente", file, tag);
+
+    return OK;
+}
+
+t_opcode escribir_file(char *file, char *tag, void *buffer, int bloque_logico) {
+
+    char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
+
+    // Validación inicial (que exista)
+    if(!existe_path(path_tag)) {
+        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        free(path_tag);
+        return FILE_TAG_NOT_FOUND;
+    }
+
+    // Abrir metadata
+    char *path_metadata = string_from_format("%s/metadata.config", path_tag);
+    t_config *config_metadata = config_create(path_metadata);
+
+    // Si está committeado, no se puede escribir
+    char *estado = config_get_string_value(config_metadata, "ESTADO");
+    if(strcmp(estado, "COMMITED") == 0) {
+        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
+        free(path_tag);
+        free(path_metadata);
+        config_destroy(config_metadata);
+        return WRITING_NOT_ALLOWED;
+    }
+
+    // Bloques fisicos asignados
+    char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
+
+    // Path al bloque lógico
+    char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
+
+    // Numero de bloque fisico asignado al bloque logico
+    int bloque_fisico = atoi(bloques_fisicos[bloque_logico]);
+    char *path_bloque_fisico_actual = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_fisico);
+    char *path_bloque_fisico_final = NULL;
+
+    // Si el bloque fisico es 0, hay que asignar uno nuevo. Si no es cero, hay que fijarse que el bloque logico sea el unico que apunta al bloque fisico (hardlinks)
+    if(bloque_fisico == 0) {
+
+        // Asignar un bloque físico libre
+        int bloque_libre = buscar_bloque_libre();
+        if(bloque_libre == -1) {
+            log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
+            free(path_tag);
+            free(path_metadata);
+            free(path_bloque_logico);
+            string_array_destroy(bloques_fisicos);
+            config_destroy(config_metadata);
+            return NOT_ENOUGH_SPACE;
+        }
+
+        // Deslinkear el bloque lógico del bloque físico 0
+        unlink(path_bloque_logico);
+
+        // Chequear si nadie más referencia al bloque físico (hace falta??? Es el bloque 0...)
+        struct stat st;
+        if(stat(path_bloque_fisico_actual, &st) == 0) {
+            if(st.st_nlink == 1) {
+                // Nadie más lo usa → liberar en bitmap
+                bitarray_clean_bit(bitmap, bloque_fisico);
+                log_info(logger_storage, "Bloque físico %d liberado", bloque_fisico);
+            }
+        }
+
+        free(path_bloque_fisico_actual);
+
+        // Asignar el nuevo bloque físico al bloque lógico
+        path_bloque_fisico_final = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_libre);
+
+        link(path_bloque_fisico_final, path_bloque_logico); // Linkear el bloque lógico al nuevo bloque físico
+        bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
+
+        // Actualizar el bloque físico asignado en la metadata
+        bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+        char *bloques_texto = string_from_array(bloques_fisicos);
+        config_set_value(config_metadata, "BLOCKS", bloques_texto);
+        config_save(config_metadata);
+        free(bloques_texto);
+
+        log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
+
+    } else {
+
+        // Chequear si nadie más referencia al bloque físico
+        struct stat st;
+        if(stat(path_bloque_fisico_actual, &st) == 0) {
+            if(st.st_nlink > 2) {
+
+                log_info(logger_storage, "Bloque físico %d está siendo usado por más de un bloque lógico", bloque_fisico);
+
+                // Se esta usando por mas de un bloque logico → asignar otro bloque físico libre
+                int bloque_libre = buscar_bloque_libre();
+                if(bloque_libre == -1) {
+                    log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
+                    free(path_tag);
+                    free(path_metadata);
+                    free(path_bloque_logico);
+                    string_array_destroy(bloques_fisicos);
+                    config_destroy(config_metadata);
+                    return NOT_ENOUGH_SPACE;
+                }
+
+                // Deslinkear el bloque lógico del bloque físico 0
+                unlink(path_bloque_logico);
+
+                free(path_bloque_fisico_actual);
+
+                // Asignar el nuevo bloque físico al bloque lógico
+                path_bloque_fisico_final = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_libre);
+
+                link(path_bloque_fisico_final, path_bloque_logico); // Linkear el bloque lógico al nuevo bloque físico
+                bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
+
+                // Actualizar el bloque físico asignado en la metadata
+                bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+                char *bloques_texto = string_from_array(bloques_fisicos);
+                config_set_value(config_metadata, "BLOCKS", bloques_texto);
+                config_save(config_metadata);
+                free(bloques_texto);
+
+                log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
+
+            } else {
+
+                path_bloque_fisico_final = strdup(path_bloque_fisico_actual);
+                free(path_bloque_fisico_actual);
+                log_info(logger_storage, "Bloque físico %d es único para el bloque lógico %d. No se reasigna.", bloque_fisico, bloque_logico);
+            }
+        }
+    }
+
+    // Escribir el buffer en el bloque físico final
+    FILE *f = fopen(path_bloque_fisico_final, "rb+");
+    if(!f) {
+        log_error(logger_storage, "No se pudo abrir el bloque físico en: %s", path_bloque_fisico_final);
+        free(path_tag);
+        free(path_metadata);
+        free(path_bloque_logico);
+        free(path_bloque_fisico_final);
+        string_array_destroy(bloques_fisicos);
+        config_destroy(config_metadata);
+        abort();
+    }
+
+    fwrite(buffer, 1, BLOCK_SIZE, f);
+    fclose(f);
+    log_info(logger_storage, "Escritura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+
+    // Liberar memoria
+    free(path_tag);
+    free(path_metadata);
+    free(path_bloque_logico);
+    free(path_bloque_fisico_final);
+    string_array_destroy(bloques_fisicos);
+    config_destroy(config_metadata);
 
     return OK;
 }
