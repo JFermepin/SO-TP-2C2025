@@ -1,29 +1,45 @@
 #include "../include/init_worker.h"
 #include "../include/conexiones.h"
 
-void inicializar_worker() {
-    inicializar_config_worker();
-    inicializar_logger_worker();
-    inicializar_conexiones_worker();
+int inicializar_worker() {
+    if(inicializar_config_worker() == -1) {
+        return -1;
+    }
+
+    if(inicializar_logger_worker() == -1) {
+        return -1;
+    }
+
+    if(inicializar_conexiones_worker() == -1) {
+        return -1;
+    }
+
+    return 0;
 }
 
-void inicializar_logger_worker() {
+int inicializar_logger_worker() {
     // Creacion de logger
     t_log_level log_level = log_level_from_string(LOG_LEVEL);
-    logger_worker = log_create("worker.log", "WORKER_LOG", 1, log_level);
-    if (logger_worker == NULL) {
-        perror("Error en la creacion del logger.");
-        abort();
+    if(log_level == -1) {
+        fprintf(stderr, "Error: Nivel de log inválido: %s\n", LOG_LEVEL);
+        return -1;
     }
+
+    logger_worker = log_create("worker.log", "WORKER_LOG", 1, log_level);
+    if(logger_worker == NULL) {
+        fprintf(stderr, "Error en la creacion del logger.\n");
+        return -1;
+    }
+
+    return 0;
 }
 
-void inicializar_config_worker() {
+int inicializar_config_worker() {
     // Creacion de config
-    config_worker = config_create("worker.config");
-    // habria que agregar config_destroy en algun lado??? aplica a todos los modulos
-    if (config_worker == NULL) {
-        perror("Error en la creacion del config.");
-        abort();
+    config_worker = config_create(CONFIG_PATH);
+    if(config_worker == NULL) {
+        fprintf(stderr, "Error en la creacion del config, path: %s\n", CONFIG_PATH);
+        return -1;
     }
 
     IP_MASTER = config_get_string_value(config_worker, "IP_MASTER");
@@ -35,4 +51,25 @@ void inicializar_config_worker() {
     ALGORITMO_REEMPLAZO = config_get_string_value(config_worker, "ALGORITMO_REEMPLAZO");
     PATH_QUERIES = config_get_string_value(config_worker, "PATH_QUERIES");
     LOG_LEVEL = config_get_string_value(config_worker, "LOG_LEVEL");
+
+    if(IP_MASTER == NULL || PUERTO_MASTER == NULL || IP_STORAGE == NULL ||
+       PUERTO_STORAGE == NULL || TAM_MEMORIA == NULL || RETARDO_MEMORIA == NULL ||
+       ALGORITMO_REEMPLAZO == NULL || PATH_QUERIES == NULL || LOG_LEVEL == NULL) {
+        fprintf(stderr, "Error: Faltan parámetros en el archivo de configuración.\n");
+        return -1;
+    }
+
+    return 0;
+}
+
+void liberar_recursos_worker() {
+    if(config_worker) {
+        config_destroy(config_worker);
+        config_worker = NULL;
+    }
+
+    if(logger_worker) {
+        log_destroy(logger_worker);
+        logger_worker = NULL;
+    }
 }

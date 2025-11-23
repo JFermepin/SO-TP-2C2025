@@ -3,8 +3,9 @@
 
 #include "gestor_worker.h"
 
-void inicializar_worker();
-void inicializar_logger_worker();
-void inicializar_config_worker();
+int inicializar_worker();
+int inicializar_logger_worker();
+int inicializar_config_worker();
+void liberar_recursos_worker();
 
 #endif
