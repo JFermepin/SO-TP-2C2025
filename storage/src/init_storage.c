@@ -47,9 +47,8 @@ void inicializar_fs() {
         formatear_fs();
     } else {
         log_info(logger_storage, "FRESH_START = FALSE: se mantiene FS existente");
-        leer_superblock(); // Leo el superblock para saber FS_SIZE y BLOCK_SIZE
-        // TODO
-    }
+        comprobacion_fs(); // Leo el superblock para saber FS_SIZE y BLOCK_SIZE
+        }
 }
 
 void inicializar_paths() {
