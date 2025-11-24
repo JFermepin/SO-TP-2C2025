@@ -111,12 +111,12 @@ void crear_espacio_logico() {
 // Validacion del FS existente (FRESH_START = FALSE)
 /*********************************************/
 
-void validar_fs() {
+void comprobacion_fs() {
     leer_superblock();
-    comprobar_estado_bitmap();
-    //     validar_tabla_hash();
-    //     validar_files();
-} // TODO
+    inicializar_paths();
+    cargar_bitmap_existente();
+    cargar_tabla_hash_existente();
+}
 
 void leer_superblock() {
 
@@ -137,68 +137,41 @@ void leer_superblock() {
     config_destroy(config_superblock);
     free(path_superblock);
 }
-void comprobar_estado_bitmap() {
+void cargar_bitmap_existente() {
 
-    log_info(logger_storage, "revisando estado de bitmap.bin en %s", PATH_BITMAP);
-
-    // tengo que verificar el tamaño igual a (BLOCK_COUNT + 7)/8
     int tam_bitmap = (BLOCK_COUNT + 7) / 8;
 
-    if(!existe_archivo(PATH_BITMAP)) {
-        log_error(logger_storage, "bitmap.bin no encontrado en %s , FS corrupto", PATH_BITMAP);
-        exit(EXIT_FAILURE);
-    }
-    // abro archivo en modo lect/esc
-    FILE *archivo = fopen(PATH_BITMAP, "rb+");
-    if(!archivo) {
-        log_error(logger_storage, "No se pudo abrir bitmap.bin");
+    int fd = open(PATH_BITMAP, O_RDWR);
+    if(fd < 0) {
+        log_error(logger_storage, "No existe bitmap.bin en %s", PATH_BITMAP);
         exit(EXIT_FAILURE);
     }
 
-    int fd = fileno(archivo); // fileno retorna el file descriptor de fp
-
-    if(fd == -1) {
-        log_error(logger_storage, "Error obteniendo file descriptor para bitmap.bin");
-        fclose(archivo);
+    void *mapeo = mmap(NULL, tam_bitmap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if(mapeo == MAP_FAILED) {
+        log_error(logger_storage, "Error al mapear bitmap existente");
         exit(EXIT_FAILURE);
     }
 
-    fseek(archivo, 0, SEEK_END);
-    long size = ftell(archivo);
-    fseek(archivo, 0, SEEK_SET);
+    bitmap = bitarray_create_with_mode(mapeo, tam_bitmap, MSB_FIRST);
 
-    if(size != tam_bitmap) {
-        log_error(logger_storage, "bitmap.bin tiene tamaño incorrecto (%ld bytes). Debería ser %d. FS corrupto.", size, tam_bitmap);
-        fclose(archivo);
+    log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
+
+    close(fd);
+}
+void cargar_tabla_hash_existente() {
+
+    if(!existe_archivo(PATH_BLOCKS_HASH)) {
+        log_warning(logger_storage, "No existe blocks_hash_index.config, creando uno vacío");
+        FILE *f = fopen(PATH_BLOCKS_HASH, "w");
+        fclose(f);
+    }
+
+    tabla_hash = config_create(PATH_BLOCKS_HASH);
+    if(!tabla_hash) {
+        log_error(logger_storage, "No se pudo leer tabla hash existente");
         exit(EXIT_FAILURE);
     }
 
-    void *map = mmap(NULL, tam_bitmap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    // la pag dice que solo se va a usar el map fixed
-    // en NULL no deberia ir la direccion? osea el path
-
-    if(map == MAP_FAILED) {
-        log_error(logger_storage, "Error en mmap() del bitmap existente");
-        fclose(archivo);
-        exit(EXIT_FAILURE);
-    }
-    // Crear bitarray sobre el contenido existente (NO se escribe nada)
-    bitmap = bitarray_create_with_mode(map, tam_bitmap, MSB_FIRST);
-    if(bitmap == NULL) {
-        log_error(logger_storage, "No se pudo crear bitarray desde bitmap existente");
-        munmap(map, tam_bitmap);
-        fclose(archivo);
-        exit(EXIT_FAILURE);
-    }
-
-    log_info(logger_storage, "Bitmap existente cargado correctamente.");
-
-    // Bloque 0 debe estar ocupado
-    if(bitarray_test_bit(bitmap, 0) == 0) {
-        log_warning(logger_storage, "Bloque 0 debería estar reservado, corrigiendo...");
-        bitarray_set_bit(bitmap, 0);
-        msync(map, tam_bitmap, MS_SYNC);
-    }
-
-    log_info(logger_storage, "Bitmap validado correctamente.");
+    log_info(logger_storage, "Tabla hash cargada correctamente.");
 }
