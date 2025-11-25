@@ -33,8 +33,8 @@ void inicializar_config_storage() {
     PUERTO_ESCUCHA = config_get_string_value(config_storage, "PUERTO_ESCUCHA");
     FRESH_START = config_get_string_value(config_storage, "FRESH_START");
     PUNTO_MONTAJE = config_get_string_value(config_storage, "PUNTO_MONTAJE");
-    RETARDO_OPERACION = config_get_string_value(config_storage, "RETARDO_OPERACION");
-    RETARDO_ACCESO_BLOQUE = config_get_string_value(config_storage, "RETARDO_ACCESO_BLOQUE");
+    RETARDO_OPERACION = config_get_int_value(config_storage, "RETARDO_OPERACION");
+    RETARDO_ACCESO_BLOQUE = config_get_int_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
 }
 
