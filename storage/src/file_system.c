@@ -126,12 +126,11 @@ void crear_espacio_logico() {
 // Validacion del FS existente (FRESH_START = FALSE)
 /*********************************************/
 
-// void validar_fs(){
-//     leer_superblock();
-//     validar_bitmap();
-//     validar_tabla_hash(); //No se si es necesario
-//     validar_files(); //No se si es necesario
-// } // TODO
+void comprobar_fs() {
+    leer_superblock();
+    cargar_bitmap();
+    cargar_tabla_hash();
+}
 
 void leer_superblock() {
 

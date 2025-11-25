@@ -6,6 +6,7 @@
 void formatear_fs();
 void crear_espacio_fisico();
 void formatear_directorio(char *, char *);
+void comprobar_fs();
 void leer_superblock();
 void crear_espacio_logico();
 
