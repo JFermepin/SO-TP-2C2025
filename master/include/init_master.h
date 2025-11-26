@@ -3,9 +3,9 @@
 
 #include "gestor_master.h"
 
-void inicializar_master();
+void inicializar_master(char* archivo_config);
 void inicializar_logger_master();
-void inicializar_config_master();
+void inicializar_config_master(char* archivo_config);
 void inicializar_hilo_planificador();
 
 #endif
