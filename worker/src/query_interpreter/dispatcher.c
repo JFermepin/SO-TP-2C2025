@@ -1,29 +1,41 @@
+#include "../include/query_interpreter/dispatcher.h"
+#include "../include/mmu.h"
+#include "../include/query_interpreter/executor.h"
+#include "../include/query_interpreter/fetcher.h"
+#include "../include/query_interpreter/query_local.h"
+#include "../include/types.h"
 #include <stdio.h>
-#include "dispatcher.h"
-#include "fetcher.h"
-#include "executor.h"
 
-void run_query(int worker_id, const char* query_file) {
-    int pc = 0;
-    int running = 1;
+// extern int master_requested_desalojo(uint32_t query_id);
+// extern void master_notify_end_compressed(uint32_t query_id);
 
-    master_log_query_received(worker_id, query_file);
+void run_query(t_query_local *query) {
+    if(!query)
+        return;
+    uint32_t qid = query->id;
+    char *path = query->path_archivo;
 
-    while (running && pc >= 0) {
-        Instruction instr = fetch_next_instruction(query_file, pc);
+    printf("## Query %d: Se recibe la Query. El path de operaciones es: %s\n",
+           qid, path);
 
-        master_log_fetch(worker_id, pc, instr.raw_op);
+    while(query->pc >= 0) {
+        Instruction inst = fetch_next_instruction(path, query->pc);
 
-        pc = execute_instruction(worker_id, pc, instr);
+        printf("## Query %d: FETCH - Program Counter: %d - %s\n",
+               qid, query->pc, inst.raw_op);
 
-        if (pc < 0) {
-            running = 0;
+        int next = execute_instruction(qid, query->pc, inst);
+        query->pc = next;
+
+        if(query->pc < 0) {
+            printf("## Query %d: Finalizada ejecución local.\n", qid);
             break;
         }
 
-        if (master_requested_desalojo(worker_id)) {
-            master_log_desalojo(worker_id);
-            mmu_flush_all();
+        if(query->desalojada || master_requested_desalojo(qid)) {
+            printf("## Query %d: Desalojada por pedido del Master\n", qid);
+            mmu_flush_all(qid);
+            query->desalojada = false;
             break;
         }
     }

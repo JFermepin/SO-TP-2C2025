@@ -1,9 +1,14 @@
 #include "../include/init_worker.h"
 #include "../include/conexiones.h"
+#include "../include/query_interpreter/fetcher.h"
+#include "../include/query_interpreter/query_local.h"
+#include <stdio.h>
 
 void inicializar_worker() {
     inicializar_config_worker();
     inicializar_logger_worker();
+    init_fetcher(PATH_QUERIES);
+    mmu_init(atoi(TAM_MEMORIA), 64, atoi(RETARDO_MEMORIA), ALGORITMO_REEMPLAZO);
     inicializar_conexiones_worker();
 }
 
@@ -11,7 +16,7 @@ void inicializar_logger_worker() {
     // Creacion de logger
     t_log_level log_level = log_level_from_string(LOG_LEVEL);
     logger_worker = log_create("worker.log", "WORKER_LOG", 1, log_level);
-    if (logger_worker == NULL) {
+    if(logger_worker == NULL) {
         perror("Error en la creacion del logger.");
         abort();
     }
@@ -21,7 +26,7 @@ void inicializar_config_worker() {
     // Creacion de config
     config_worker = config_create("worker.config");
     // habria que agregar config_destroy en algun lado??? aplica a todos los modulos
-    if (config_worker == NULL) {
+    if(config_worker == NULL) {
         perror("Error en la creacion del config.");
         abort();
     }

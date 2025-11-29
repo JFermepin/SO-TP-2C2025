@@ -2,6 +2,7 @@
 #define TYPES_H
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <time.h>
 
 typedef enum {
@@ -19,29 +20,38 @@ typedef enum {
 
 typedef struct {
     OpCode opcode;
-    char raw_op[32];//instruccion
-    char arg1[64]; //generalmente tag
-    char arg2[64]; //direccion base/tamaño
-    char arg3[128]; //contenido para write y demas instrucciones
+    char raw_op[32];
+    char file[64];
+    char tag[64];
+
+    // argumentos numéricos / direcciones
+    char arg1[64]; // por ejemplo: direccion base / tamaño
+    char arg2[64]; // tamaño / cantidad
+
+    // contenido tipo string (para WRITE)
+    char contenido[256];
+
+    // Para la instrucción TAG (old → new)
+    char new_file[64];
+    char new_tag[64];
 } Instruction;
 
-OpCode decode_opcode(const char* op);
+OpCode decode_opcode(const char *op);
 
-
-//mmu
+// mmu
 
 typedef struct {
     int numero_pagina;
     int marco;
     bool modificada;
     bool presente;
-    time_t ultima_ref;  //lo uso mas adelante para lru
+    time_t ultima_ref; // lo uso mas adelante para lru
 } PageEntry;
 
 typedef struct {
     char file[64];
     char tag[32];
-    PageEntry* paginas;
+    PageEntry *paginas;
     int cantidad_paginas;
 } PageTable;
 

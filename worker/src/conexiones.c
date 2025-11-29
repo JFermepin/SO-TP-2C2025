@@ -1,4 +1,13 @@
 #include "../include/conexiones.h"
+#include "../include/query_interpreter/dispatcher.h"
+#include "../include/query_interpreter/fetcher.h"
+#include "../include/query_interpreter/query_local.h"
+#include "../include/types.h"
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 void inicializar_conexiones_worker() {
 
@@ -98,10 +107,17 @@ void *atender_conexion_master() {
         }
 
         switch(paquete->opcode) {
-        // TODO
+        case ENVIAR_QUERY:
+            manejar_enviar_query(paquete);
+            break;
+
+        case DESALOJAR_QUERY:
+            manejar_desalojo_query();
+            break;
+
         default:
-            log_info(logger_worker, "Operación recibida: %d", paquete->opcode);
-            // log_warning(logger_worker, "Operación no reconocida: %d", paquete->opcode);
+            log_warning(logger_worker,
+                        "[MASTER] Opcode no manejado: %d", paquete->opcode);
             break;
         }
 
@@ -122,4 +138,59 @@ void handshake(int fd_servidor) {
 
     enviar_paquete(handshake_data, fd_servidor); // TODO: chequear error
     destruir_paquete(handshake_data);
+}
+
+t_query_local *query_actual = NULL;
+
+void manejar_enviar_query(t_paquete *paquete) {
+
+    paquete->buffer->offset = 0;
+
+    int qid;
+    int qpc;
+
+    if(extraer_int_de_buffer(paquete->buffer, &qid) != 0) {
+        log_error(logger_worker, "[ENVIAR_QUERY] Error leyendo qid");
+        return;
+    }
+
+    if(extraer_int_de_buffer(paquete->buffer, &qpc) != 0) {
+        log_error(logger_worker, "[ENVIAR_QUERY] Error leyendo pc");
+        return;
+    }
+
+    char *path = extraer_string_de_buffer(paquete->buffer);
+    if(!path) {
+        log_error(logger_worker, "[ENVIAR_QUERY] Error leyendo path");
+        return;
+    }
+
+    log_info(logger_worker,
+             "[MASTER -> WORKER] ENVIAR_QUERY: id=%d pc=%d path=%s",
+             qid, qpc, path);
+
+    if(query_actual != NULL) {
+        query_local_destruir(query_actual);
+        query_actual = NULL;
+    }
+
+    query_actual = query_local_crear(qid, qpc, path);
+
+    free(path);
+
+    run_query(query_actual);
+}
+
+void manejar_desalojo_query() {
+    if(query_actual == NULL) {
+        log_warning(logger_worker,
+                    "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
+        return;
+    }
+
+    log_info(logger_worker,
+             "[MASTER -> WORKER] Desalojando la Query %d...",
+             query_actual->id);
+
+    query_actual->desalojada = true;
 }
