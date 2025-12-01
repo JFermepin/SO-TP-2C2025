@@ -14,7 +14,7 @@ void crear_tabla_hash() {
 void cargar_tabla_hash() {
 
     if(!existe_path(PATH_BLOCKS_HASH)) {
-        log_warning(logger_storage, "No existe blocks_hash_index.config, creando uno vacío");
+        log_warning(logger_storage, "No existe blocks_hash_index.config");
         abort();
     }
 

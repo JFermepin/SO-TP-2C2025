@@ -172,7 +172,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
             link(path_bloque_fisco_0, path_bloque_logico);
 
             // Asignar el bloque físico 0 (no committeado)
-            string_array_push(&bloques_fisicos, "0");
+            string_array_push(&bloques_fisicos, string_itoa(0));
 
             free(path_bloque_fisco_0);
             free(path_bloque_logico);
@@ -383,12 +383,10 @@ t_opcode commit_tag(char *file, char *tag) {
             link(path_bloque_fisico_nuevo, path_bloque_logico);
 
             // Actualizar el bloque físico en la metadata
-            char *bloque_texto = string_itoa(atoi(bloque_preexistente + strlen("block")));
-            bloques_fisicos[i] = bloque_texto;
+            bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
 
             log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Se reasigna del bloque %s al %s", file, tag, i, bloque_fisico, bloque_preexistente);
 
-            free(bloque_texto);
             free(path_bloque_fisico_nuevo);
 
         } else {
@@ -511,12 +509,10 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
         // Actualizar el bloque físico asignado en la metadata
-        char *bloque_texto = string_itoa(bloque_libre);
-        bloques_fisicos[bloque_logico] = bloque_texto;
+        bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
         config_save(config_metadata);
-        free(bloque_texto);
         free(bloques_texto);
 
         log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
@@ -554,12 +550,10 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
                 // Actualizar el bloque físico asignado en la metadata
-                char *bloque_texto = string_itoa(bloque_libre);
-                bloques_fisicos[bloque_logico] = bloque_texto;
+                bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
                 char *bloques_texto = string_from_array(bloques_fisicos);
                 config_set_value(config_metadata, "BLOCKS", bloques_texto);
                 config_save(config_metadata);
-                free(bloque_texto);
                 free(bloques_texto);
 
                 log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
