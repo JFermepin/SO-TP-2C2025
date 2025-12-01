@@ -213,8 +213,8 @@ void *atender_conexion_worker(void *socket_worker) {
             // responder_error(fd_worker);
             break;
             close(fd_worker);
-            q_workers--;
-            log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", q_workers); // Aca agregar el ID del Worker
+            Q_WORKERS--;
+            log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", Q_WORKERS); // Aca agregar el ID del Worker
             return NULL;
         }
             return NULL;
