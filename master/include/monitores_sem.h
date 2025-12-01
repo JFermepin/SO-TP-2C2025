@@ -60,9 +60,9 @@ void destruir_semaforos_planificacion();
 uint32_t aumentarNivelMultiprogramacion();
 uint32_t disminuirNivelMultiprogramacion();
 uint32_t aumentarNivelMultiprocesamiento();
+uint32_t disminuirNivelMultiprocesamiento();
 */
 
-uint32_t disminuirNivelMultiprocesamiento();
 uint32_t generar_query_id();
 
 // Funciones para manejar workers conectados
