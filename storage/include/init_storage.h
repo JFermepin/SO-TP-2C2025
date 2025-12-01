@@ -2,6 +2,8 @@
 #define INIT_STORAGE_H_
 
 #include "gestor_storage.h"
+#include <sys/stat.h>
+#include <sys/types.h>
 
 void inicializar_storage();
 void inicializar_logger_storage();

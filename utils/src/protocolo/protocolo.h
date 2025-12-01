@@ -5,6 +5,7 @@
 #include <commons/collections/list.h>
 #include <commons/crypto.h>
 #include <commons/log.h>
+#include <errno.h>
 #include <netdb.h>
 #include <signal.h>
 #include <stdint.h>
@@ -14,7 +15,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-// Modulos
+// ---------- Módulos ----------
 typedef enum {
     QUERY_CONTROL,
     WORKER,
@@ -22,7 +23,7 @@ typedef enum {
     STORAGE
 } t_modulo;
 
-// Enum de operaciones
+// ---------- Códigos de operación ----------
 typedef enum {
     // USO GENERAL
     PAQUETE,
@@ -52,6 +53,7 @@ typedef enum {
     // QUERY_CONTROL
     LECTURA,
     FIN_QUERY,
+
     QUERY_DESALOJADA,
     // MASTER -> WORKER
     ENVIAR_QUERY, // Master asigna query al worker
@@ -63,7 +65,7 @@ typedef enum {
     QUERY_ERROR        // Query finalizó con error
 } t_opcode;
 
-// Estructuras
+// ---------- Estructuras de datos ----------
 typedef struct {
     uint32_t size;
     uint32_t offset;
@@ -71,23 +73,21 @@ typedef struct {
 } t_buffer;
 
 typedef struct {
-    op_code codigo_operacion;
+    t_opcode opcode;
     t_buffer *buffer;
 } t_paquete;
 
-// Funciones
-t_paquete *crear_paquete(op_code);
-void agregar_a_paquete(t_paquete *, void *, uint32_t);
-void enviar_paquete(t_paquete *, int);
-void *serializar_paquete(t_paquete *, int *);
-t_buffer *recibir_buffer_completo(int);
-t_paquete *recibir_paquete(int);
-void destruir_paquete(t_paquete *);
-void cargar_string_al_buffer(t_buffer *, char *);
-char *extraer_string_de_buffer(t_buffer *);
-int extraer_int_de_buffer(t_buffer *);
-void enviar_codigo_operacion(int socket, op_code codigo);
-void enviar_buffer(int socket, void *data, int size);
+// ---------- API Paquetes ----------
+t_paquete *crear_paquete(t_opcode opcode);
+int enviar_paquete(t_paquete *paquete, int socket);
+t_paquete *recibir_paquete(int socket);
+void destruir_paquete(t_paquete *paquete);
+
+// ---------- Serializacion dinamica ----------
+int cargar_string_al_buffer(t_buffer *buffer, const char *string);
+char *extraer_string_de_buffer(t_buffer *buffer);
+int cargar_int_al_buffer(t_buffer *buffer, int value);
+int extraer_int_de_buffer(t_buffer *buffer, int *out_value);
 
 void enviar_codigo_operacion(int socket, t_opcode codigo);
 void enviar_buffer(int socket, void *data, int size);

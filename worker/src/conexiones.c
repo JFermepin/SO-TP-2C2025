@@ -9,70 +9,91 @@
 #include <string.h>
 #include <unistd.h>
 
-void inicializar_conexiones_worker() {
+int inicializar_conexiones_worker() {
 
-    conectarse_a_storage();
-    conectarse_a_master();
+    if(conectarse_a_storage() == -1) {
+        return -1;
+    }
+    if(conectarse_a_master() == -1) {
+        return -1;
+    }
+
+    return 0;
 }
 
-void conectarse_a_storage() {
+int conectarse_a_storage() {
 
-    log_info(logger_worker, "Conectandose a Storage...");
+    log_debug(logger_worker, "Conectandose a Storage...");
 
     // Conectar como cliente a Storage
     int fd_servidor = crear_conexion(IP_STORAGE, PUERTO_STORAGE, logger_worker);
+    if(fd_servidor == -1) {
+        log_error(logger_worker, "No se pudo conectar con el Storage %s:%s.", IP_STORAGE, PUERTO_STORAGE);
+        return -1;
+    }
+
+    log_debug(logger_worker, "Conexión a Storage exitosa. IP: %s, Puerto: %s.", IP_STORAGE, PUERTO_STORAGE);
 
     // Enviar Handshake a Storage (ID)
-    handshake(fd_servidor);
-    log_info(logger_worker, "ID enviado a Storage");
-
-    // Reservar memoria para pasar el socket al hilo
-    socket_storage = malloc(sizeof(int));
-    *socket_storage = fd_servidor;
-
-    pthread_t storage_tid;
-    if(pthread_create(&storage_tid, NULL, atender_conexion_storage, NULL) != 0) {
-        log_error(logger_worker, "Error creando el hilo para Storage.");
-        free(socket_storage);
-        exit(EXIT_FAILURE);
+    if(handshake(fd_servidor) == -1) {
+        log_error(logger_worker, "Error al realizar handshake con Storage.");
+        close(fd_servidor);
+        return -1;
     }
 
-    pthread_detach(storage_tid);
-    log_info(logger_worker, "Hilo para el Storage creado.");
+    log_debug(logger_worker, "ID enviado a Storage");
+
+    // Reservar memoria para pasar el socket al hilo
+    socket_storage = fd_servidor;
+
+    if(pthread_create(&tid_storage, NULL, atender_conexion_storage, NULL) != 0) {
+        log_error(logger_worker, "Error creando el hilo para Storage.");
+        close(fd_servidor);
+        socket_storage = -1;
+        return -1;
+    }
+
+    log_debug(logger_worker, "Hilo para el Storage creado.");
+    return 0;
 }
 
-void conectarse_a_master() {
+int conectarse_a_master() {
 
-    log_info(logger_worker, "Conectandose a Master...");
+    log_debug(logger_worker, "Conectandose a Master...");
 
-    // Conectar como cliente a Storage
+    // Conectar como cliente a Master
     int fd_servidor = crear_conexion(IP_MASTER, PUERTO_MASTER, logger_worker);
-
-    // Enviar Handshake a Master (ID)
-    handshake(fd_servidor);
-    log_info(logger_worker, "ID enviado a Master");
-
-    // Reservar memoria para pasar el socket al hilo
-    socket_master = malloc(sizeof(int));
-    *socket_master = fd_servidor;
-
-    pthread_t master_tid;
-    if(pthread_create(&master_tid, NULL, atender_conexion_master, NULL) != 0) {
-        log_error(logger_worker, "Error creando el hilo para Master.");
-        free(socket_master);
-        exit(EXIT_FAILURE);
+    if(fd_servidor == -1) {
+        log_error(logger_worker, "No se pudo conectar con el Master %s:%s.", IP_MASTER, PUERTO_MASTER);
+        return -1;
     }
 
-    pthread_join(master_tid, NULL);
-    // TODO ver si aca se puede hacer detach tmb y mantener vivo al modulo desde otro lado
-    log_info(logger_worker, "Hilo para el Master creado.");
+    // Enviar Handshake a Master (ID)
+    if(handshake(fd_servidor) == -1) {
+        log_error(logger_worker, "Error al realizar handshake con Master.");
+        close(fd_servidor);
+        return -1;
+    }
+
+    log_debug(logger_worker, "ID enviado a Master");
+
+    socket_master = fd_servidor;
+    if(pthread_create(&tid_master, NULL, atender_conexion_master, NULL) != 0) {
+        log_error(logger_worker, "Error creando el hilo para Master.");
+        close(fd_servidor);
+        socket_master = -1;
+        return -1;
+    }
+
+    log_debug(logger_worker, "Hilo para el Master creado.");
+    return 0;
 }
 
 void *atender_conexion_storage() {
 
     // Bucle principal para atender peticiones del Storage
     while(1) {
-        t_paquete *paquete = recibir_paquete(*socket_storage);
+        t_paquete *paquete = recibir_paquete(socket_storage);
 
         if(paquete == NULL) {
             log_error(logger_worker, "Error al recibir paquete de Storage o cliente desconectado");
@@ -90,7 +111,8 @@ void *atender_conexion_storage() {
         destruir_paquete(paquete);
     }
 
-    close(*socket_storage);
+    close(socket_storage);
+    socket_storage = -1;
     log_info(logger_worker, "Conexión cerrada con Storage");
     return NULL;
 }
@@ -99,7 +121,7 @@ void *atender_conexion_master() {
 
     // Bucle principal para atender peticiones del Master
     while(1) {
-        t_paquete *paquete = recibir_paquete(*socket_master);
+        t_paquete *paquete = recibir_paquete(socket_master);
 
         if(paquete == NULL) {
             log_error(logger_worker, "Error al recibir paquete de Master o cliente desconectado");
@@ -124,20 +146,10 @@ void *atender_conexion_master() {
         destruir_paquete(paquete);
     }
 
-    close(*socket_master);
+    close(socket_master);
+    socket_master = -1;
     log_info(logger_worker, "Conexión cerrada con Master");
     return NULL;
-}
-
-void handshake(int fd_servidor) {
-    t_modulo modulo = WORKER;
-    t_paquete *handshake_data = crear_paquete(HANDSHAKE); // TODO: chequear error
-
-    cargar_int_al_buffer(handshake_data->buffer, (int)modulo); // TODO: chequear error
-    cargar_int_al_buffer(handshake_data->buffer, WORKER_ID);   // TODO: chequear error
-
-    enviar_paquete(handshake_data, fd_servidor); // TODO: chequear error
-    destruir_paquete(handshake_data);
 }
 
 t_query_local *query_actual = NULL;
@@ -193,4 +205,34 @@ void manejar_desalojo_query() {
              query_actual->id);
 
     query_actual->desalojada = true;
+}
+
+int handshake(int fd_servidor) {
+    t_modulo modulo = WORKER;
+    t_paquete *handshake_data = crear_paquete(HANDSHAKE);
+    if(handshake_data == NULL) {
+        log_error(logger_worker, "Error al crear paquete de handshake.");
+        return -1;
+    }
+
+    if(cargar_int_al_buffer(handshake_data->buffer, (int)modulo) == -1) {
+        log_error(logger_worker, "Error al cargar modulo en el buffer.");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+
+    if(cargar_int_al_buffer(handshake_data->buffer, WORKER_ID) == -1) {
+        log_error(logger_worker, "Error al cargar WORKER_ID en el buffer.");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+
+    if(enviar_paquete(handshake_data, fd_servidor) == -1) {
+        log_error(logger_worker, "Error al enviar paquete de handshake.");
+        destruir_paquete(handshake_data);
+        return -1;
+    }
+
+    destruir_paquete(handshake_data);
+    return 0;
 }

@@ -2,6 +2,7 @@
 #define STORAGE_H_
 
 #include "gestor_storage.h"
+#include "init_storage.h"
 
 // Variables generales
 int q_workers = 0;

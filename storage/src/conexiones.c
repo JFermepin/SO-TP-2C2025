@@ -18,14 +18,16 @@ void gestionar_clientes() {
 
         // Recibir HANDSHAKE
         t_paquete *handshake_data;
-        handshake_data = recibir_paquete(fd_cliente);
-        if(handshake_data->codigo_operacion == HANDSHAKE) {
+        handshake_data = recibir_paquete(fd_cliente); // TODO: chequear error
+        if(handshake_data->opcode == HANDSHAKE) {
 
-            int tipo_cliente = extraer_int_de_buffer(handshake_data->buffer);
+            int tipo_cliente;
+            extraer_int_de_buffer(handshake_data->buffer, &tipo_cliente); // TODO: chequear error
             switch(tipo_cliente) {
             case WORKER:
 
-                int id_worker = extraer_int_de_buffer(handshake_data->buffer);
+                int id_worker;
+                extraer_int_de_buffer(handshake_data->buffer, &id_worker); // TODO: chequear error
                 q_workers++;
                 log_info(logger_storage, "Se conectó un worker. ID: %d. Cantidad de workers conectados: %d. Creando hilo para su conexion...", id_worker, q_workers);
 
@@ -76,7 +78,7 @@ void *atender_conexion_worker(void *socket_worker) {
             break;
         }
 
-        switch(paquete->codigo_operacion) {
+        switch(paquete->opcode) {
         // TODO
         // case HANDSHAKE_BLOCKSIZE: {
         //     log_info(logger_storage, "worker pidio BLOCK_SIZE");
