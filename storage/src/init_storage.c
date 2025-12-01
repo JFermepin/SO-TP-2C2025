@@ -6,11 +6,10 @@
 // Funciones de inicializacion del storage
 /*********************************************/
 
-void inicializar_storage() {
-    inicializar_config_storage();
+void inicializar_storage(char *archivo_config) {
+    inicializar_config_storage(archivo_config);
     inicializar_logger_storage();
     inicializar_fs();
-    inicializar_conexiones_storage(); // inicia el servidor y espera los workers
 }
 
 void inicializar_logger_storage() {
@@ -22,8 +21,10 @@ void inicializar_logger_storage() {
     }
 }
 
-void inicializar_config_storage() {
-    config_storage = config_create("storage.config"); // TODO agregar variable global path del storage que viene por parametro
+void inicializar_config_storage(char *archivo_config) {
+
+    // Creacion de config
+    config_storage = config_create(archivo_config);
 
     if(config_storage == NULL) {
         perror("Error en la creacion del config.");
