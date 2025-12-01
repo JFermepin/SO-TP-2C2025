@@ -172,7 +172,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
             link(path_bloque_fisco_0, path_bloque_logico);
 
             // Asignar el bloque físico 0 (no committeado)
-            string_array_push(&bloques_fisicos, string_itoa(0));
+            string_array_push(&bloques_fisicos, "0");
 
             free(path_bloque_fisco_0);
             free(path_bloque_logico);
@@ -192,12 +192,14 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
     }
 
     // Actualizar tamaño en metadata
-    config_set_value(config_metadata, "TAMAÑO", string_itoa(tamanio_nuevo));
+    char *tamanio_texto = string_itoa(tamanio_nuevo);
+    config_set_value(config_metadata, "TAMAÑO", tamanio_texto);
     config_save(config_metadata);
 
     log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente a %d bytes", file, tag, tamanio_nuevo);
 
     // Liberar memoria
+    free(tamanio_texto);
     free(path_tag);
     free(path_metadata);
     string_array_destroy(bloques_fisicos);
@@ -273,13 +275,15 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     }
 
     // Setear el mismo tamaño, misma lista de bloques físicos
-    config_set_value(config_metadata_destino, "TAMAÑO", string_itoa(tamanio_origen));
+    char *tamanio_texto = string_itoa(tamanio_origen);
+    config_set_value(config_metadata_destino, "TAMAÑO", tamanio_texto);
 
     char *bloques_texto = string_from_array(bloques_fisicos_origen);
     config_set_value(config_metadata_destino, "BLOCKS", bloques_texto);
 
     config_save(config_metadata_destino);
 
+    free(tamanio_texto);
     free(bloques_texto);
     free(path_tag_destino);
     free(path_logical_blocks_destino);
@@ -377,9 +381,15 @@ t_opcode commit_tag(char *file, char *tag) {
             // Reapuntar el bloque lógico
             char *path_bloque_fisico_nuevo = string_from_format("%s/%s.dat", PATH_PHYSICAL_BLOCKS, bloque_preexistente);
             link(path_bloque_fisico_nuevo, path_bloque_logico);
-            bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
+
+            // Actualizar el bloque físico en la metadata
+            char *bloque_texto = string_itoa(atoi(bloque_preexistente + strlen("block")));
+            bloques_fisicos[i] = bloque_texto;
 
             log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Se reasigna del bloque %s al %s", file, tag, i, bloque_fisico, bloque_preexistente);
+
+            free(bloque_texto);
+            free(path_bloque_fisico_nuevo);
 
         } else {
 
@@ -388,6 +398,8 @@ t_opcode commit_tag(char *file, char *tag) {
             config_set_value(tabla_hash, hash, bloque_fisico_actual);
 
             log_info(logger_storage, "Commit FILE:TAG %s:%s : Hash nuevo agregado para bloque físico %s", file, tag, bloque_fisico_actual);
+
+            free(bloque_fisico_actual);
         }
 
         free(path_bloque_logico);
@@ -499,10 +511,12 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
         // Actualizar el bloque físico asignado en la metadata
-        bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+        char *bloque_texto = string_itoa(bloque_libre);
+        bloques_fisicos[bloque_logico] = bloque_texto;
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
         config_save(config_metadata);
+        free(bloque_texto);
         free(bloques_texto);
 
         log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
@@ -540,10 +554,12 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
                 // Actualizar el bloque físico asignado en la metadata
-                bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+                char *bloque_texto = string_itoa(bloque_libre);
+                bloques_fisicos[bloque_logico] = bloque_texto;
                 char *bloques_texto = string_from_array(bloques_fisicos);
                 config_set_value(config_metadata, "BLOCKS", bloques_texto);
                 config_save(config_metadata);
+                free(bloque_texto);
                 free(bloques_texto);
 
                 log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
