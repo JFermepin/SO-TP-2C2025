@@ -11,6 +11,9 @@ void enviar_desalojo_a_worker(t_worker *worker, uint32_t query_id);
 // Procesar respuestas de Workers
 void procesar_query_desalojada(t_worker *worker, t_paquete *paquete);
 
+// Procesar respuestas de Workers
+void procesar_query_desalojada(t_worker* worker, t_paquete* paquete);
+
 // Comunicación Master → Query Control
 void enviar_lectura_a_query_control(uint32_t query_id, t_paquete *lectura);
 void notificar_query_finalizada_ok(uint32_t query_id);

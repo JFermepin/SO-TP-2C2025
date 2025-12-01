@@ -3,8 +3,8 @@
 #include "../include/monitores_sem.h"
 #include "../include/planificadores.h"
 
-void inicializar_master(){
-    inicializar_config_master();
+void inicializar_master(char* archivo_config){
+    inicializar_config_master(archivo_config);
     inicializar_logger_master();
     inicializar_semaforos();
     inicializar_monitores();
@@ -21,11 +21,12 @@ void inicializar_logger_master(){
     }
 }
 
-void inicializar_config_master(){
+void inicializar_config_master(char* archivo_config){
     //Creacion de config
-	config_master = config_create("master.config");
+	config_master = config_create(archivo_config);
 	if(config_master == NULL){
-		perror("Error en la creacion del config.");
+		printf("Error: No se pudo cargar el archivo de configuración '%s'\n", archivo_config);
+        printf("Verifique que el archivo existe y es legible.\n");
 		abort();
 	}
 

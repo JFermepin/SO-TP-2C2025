@@ -6,11 +6,10 @@
 // Funciones de inicializacion del storage
 /*********************************************/
 
-void inicializar_storage() {
-    inicializar_config_storage();
+void inicializar_storage(char *archivo_config) {
+    inicializar_config_storage(archivo_config);
     inicializar_logger_storage();
     inicializar_fs();
-    inicializar_conexiones_storage(); // inicia el servidor y espera los workers
 }
 
 void inicializar_logger_storage() {
@@ -22,8 +21,10 @@ void inicializar_logger_storage() {
     }
 }
 
-void inicializar_config_storage() {
-    config_storage = config_create("storage.config"); // TODO agregar variable global path del storage que viene por parametro
+void inicializar_config_storage(char *archivo_config) {
+
+    // Creacion de config
+    config_storage = config_create(archivo_config);
 
     if(config_storage == NULL) {
         perror("Error en la creacion del config.");
@@ -33,8 +34,8 @@ void inicializar_config_storage() {
     PUERTO_ESCUCHA = config_get_string_value(config_storage, "PUERTO_ESCUCHA");
     FRESH_START = config_get_string_value(config_storage, "FRESH_START");
     PUNTO_MONTAJE = config_get_string_value(config_storage, "PUNTO_MONTAJE");
-    RETARDO_OPERACION = config_get_string_value(config_storage, "RETARDO_OPERACION");
-    RETARDO_ACCESO_BLOQUE = config_get_string_value(config_storage, "RETARDO_ACCESO_BLOQUE");
+    RETARDO_OPERACION = config_get_int_value(config_storage, "RETARDO_OPERACION");
+    RETARDO_ACCESO_BLOQUE = config_get_int_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
 }
 
@@ -47,8 +48,8 @@ void inicializar_fs() {
         formatear_fs();
     } else {
         log_info(logger_storage, "FRESH_START = FALSE: se mantiene FS existente");
-        comprobacion_fs(); // Leo el superblock para saber FS_SIZE y BLOCK_SIZE
-        }
+        comprobar_fs();
+    }
 }
 
 void inicializar_paths() {

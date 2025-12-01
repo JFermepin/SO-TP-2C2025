@@ -71,51 +71,65 @@ void formatear_directorio(char *path_base, char *excepcion) {
 void crear_espacio_fisico() {
 
     mkdir(PATH_PHYSICAL_BLOCKS, 0777);
-    char *zero_string = string_repeat('0', BLOCK_SIZE); // Relleno del bloque con ceros
+    char *contenido_vacio = string_repeat('0', BLOCK_SIZE); // Relleno del bloque con ceros
 
     for(int i = 0; i < BLOCK_COUNT; i++) {
-        char *path_bloque = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, i);
+        char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, i);
 
-        FILE *archivo_bloque = fopen(path_bloque, "wb");
-        if(!archivo_bloque) {
-            log_error(logger_storage, "Error abriendo el bloque fisico %d en %s", i, path_bloque);
-            free(zero_string);
-            free(path_bloque);
+        FILE *bloque_fisico = fopen(path_bloque_fisico, "wb");
+        if(!bloque_fisico) {
+            log_error(logger_storage, "Error abriendo el bloque fisico %d en %s", i, path_bloque_fisico);
+            free(contenido_vacio);
+            free(path_bloque_fisico);
             exit(EXIT_FAILURE);
         }
 
-        size_t escritos = fwrite(zero_string, sizeof(char), BLOCK_SIZE, archivo_bloque);
+        size_t escritos = fwrite(contenido_vacio, sizeof(char), BLOCK_SIZE, bloque_fisico);
         if(escritos != BLOCK_SIZE) {
-            log_error(logger_storage, "Error escribiendo en el bloque fisico %d en %s", i, path_bloque);
-            fclose(archivo_bloque);
-            free(zero_string);
-            free(path_bloque);
+            log_error(logger_storage, "Error escribiendo en el bloque fisico %d en %s", i, path_bloque_fisico);
+            fclose(bloque_fisico);
+            free(contenido_vacio);
+            free(path_bloque_fisico);
             exit(EXIT_FAILURE);
         }
 
-        fclose(archivo_bloque);
-        free(path_bloque);
+        fclose(bloque_fisico);
+        free(path_bloque_fisico);
     }
 
-    free(zero_string);
+    free(contenido_vacio);
     log_info(logger_storage, "Espacio fisico del FS creado correctamente: %d bloques de %d bytes", BLOCK_COUNT, BLOCK_SIZE);
 }
 
 void crear_espacio_logico() {
-    mkdir(PATH_FILES, 0777);
+
+    if(mkdir(PATH_FILES, 0777) == -1) {
+        log_error(logger_storage, "Error creando el espacio logico: %s", strerror(errno));
+        abort();
+    }
+
     log_info(logger_storage, "Espacio logico del FS creado correctamente en %s", PATH_FILES);
-    crear_file("initial_file", "BASE");
+
+    // Crear el initial_file:BASE
+    if(crear_file("initial_file", "BASE") != OK) {
+        log_error(logger_storage, "Error creando el initial_file:BASE durante el formateo del FS");
+        abort();
+    }
+    // Truncarlo al tamaño de un bloque
+    if(truncar_file("initial_file", "BASE", BLOCK_SIZE) != OK) {
+        log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
+        abort();
+    }
 }
 
 /*********************************************/
 // Validacion del FS existente (FRESH_START = FALSE)
 /*********************************************/
 
-void comprobacion_fs() {
+void comprobar_fs() {
     leer_superblock();
-    inicializar_paths();
-    cargar_bitmap_existente();
-    cargar_tabla_hash_existente();
+    cargar_bitmap();
+    cargar_tabla_hash();
 }
 
 void leer_superblock() {
@@ -136,42 +150,4 @@ void leer_superblock() {
 
     config_destroy(config_superblock);
     free(path_superblock);
-}
-void cargar_bitmap_existente() {
-
-    int tam_bitmap = (BLOCK_COUNT + 7) / 8;
-
-    int fd = open(PATH_BITMAP, O_RDWR);
-    if(fd < 0) {
-        log_error(logger_storage, "No existe bitmap.bin en %s", PATH_BITMAP);
-        exit(EXIT_FAILURE);
-    }
-
-    void *mapeo = mmap(NULL, tam_bitmap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if(mapeo == MAP_FAILED) {
-        log_error(logger_storage, "Error al mapear bitmap existente");
-        exit(EXIT_FAILURE);
-    }
-
-    bitmap = bitarray_create_with_mode(mapeo, tam_bitmap, MSB_FIRST);
-
-    log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
-
-    close(fd);
-}
-void cargar_tabla_hash_existente() {
-
-    if(!existe_archivo(PATH_BLOCKS_HASH)) {
-        log_warning(logger_storage, "No existe blocks_hash_index.config, creando uno vacío");
-        FILE *f = fopen(PATH_BLOCKS_HASH, "w");
-        fclose(f);
-    }
-
-    tabla_hash = config_create(PATH_BLOCKS_HASH);
-    if(!tabla_hash) {
-        log_error(logger_storage, "No se pudo leer tabla hash existente");
-        exit(EXIT_FAILURE);
-    }
-
-    log_info(logger_storage, "Tabla hash cargada correctamente.");
 }

@@ -1,4 +1,5 @@
 #include "../include/bitmap.h"
+#include "../include/operaciones.h"
 
 void crear_bitmap() {
     int tam_bitmap = (BLOCK_COUNT + 7) / 8; // Tamaño del bitmap en bytes (redondeado hacia arriba)
@@ -52,8 +53,54 @@ void crear_bitmap() {
     log_info(logger_storage, "Bitmap creado con %d bloques (%d bytes)", BLOCK_COUNT, tam_bitmap);
 }
 
+void cargar_bitmap() {
+
+    if(!existe_path(PATH_BITMAP)) {
+        log_error(logger_storage, "No existe bitmap.bin en %s", PATH_BITMAP);
+        abort();
+    }
+
+    int tam_bitmap = (BLOCK_COUNT + 7) / 8;
+
+    // Cargar el archivo
+    FILE *archivo_bitmap = fopen(PATH_BITMAP, "rb+");
+    if(archivo_bitmap == NULL) {
+        log_error(logger_storage, "Error al crear bitmap.bin");
+        abort();
+    }
+
+    int fd = fileno(archivo_bitmap);
+    if(fd == -1) {
+        log_error(logger_storage, "Error al obtener el descriptor de archivo de bitmap.bin");
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    void *mapeo = mmap(NULL, tam_bitmap, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if(mapeo == MAP_FAILED) {
+        log_error(logger_storage, "Error al mapear bitmap existente");
+        abort();
+    }
+
+    bitmap = bitarray_create_with_mode(mapeo, tam_bitmap, MSB_FIRST);
+    if(bitmap == NULL) {
+        log_error(logger_storage, "Error al crear el bitarray para el bitmap");
+        munmap(mapeo, tam_bitmap);
+        fclose(archivo_bitmap);
+        abort();
+    }
+
+    // Sincronizar los cambios
+    if(msync(mapeo, tam_bitmap, MS_SYNC) == -1) {
+        log_error(logger_storage, "Error al sincronizar el bitmap con el archivo");
+    }
+
+    log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
+}
+
 int buscar_bloque_libre() {
-    for(int i = 0; i < BLOCK_COUNT; i++) {
+    // Recorremos los bits del bitmap buscando un bloque libre (empezando desde el 1, ya que el 0 está reservado)
+    for(int i = 1; i < BLOCK_COUNT; i++) {
         if(bitarray_test_bit(bitmap, i) == 0) {
             log_info(logger_storage, "Bloque libre encontrado: %d", i);
             return i;
