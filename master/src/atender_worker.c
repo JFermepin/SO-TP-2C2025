@@ -87,8 +87,7 @@ void eliminar_worker(t_worker *worker) {
                       query_id, worker->worker_id);
         }
         log_info(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker->worker_id);
-        // DEPRECADO: DEBERIA USARSE EL SIZE DE LA LISTA DE WORKERS CONECTADOS
-        // disminuirNivelMultiprocesamiento();
+        eliminar_worker_conectado(worker);
     }
     // Buscar y remover worker de la lista de workers conectados
     bool worker_encontrado = false;
