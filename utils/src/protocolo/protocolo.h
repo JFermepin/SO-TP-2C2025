@@ -25,12 +25,10 @@ typedef enum {
 
 // ---------- Códigos de operación ----------
 typedef enum {
-    // USO GENERAL
+    // ----- USO GENERAL -----
     PAQUETE,
     HANDSHAKE,
-    // STORAGE
-    // HANDSHAKE_BLOCKSIZE,
-    // BLOCKSIZE_RESPONSE,
+    // ----- WORKER -> STORAGE -----
     CREATE_FILE,
     TRUNCATE_FILE,
     CREATE_TAG,
@@ -38,30 +36,24 @@ typedef enum {
     DELETE_TAG,
     WRITE_BLOCK,
     READ_BLOCK,
-    // TODO OPERACION SUCCESS
+    // ----- STORAGE -> WORKER -----
     OK,
-    // ERRORES STORAGE
     FILE_TAG_NOT_FOUND,
     FILE_TAG_ALREADY_EXISTS,
     NOT_ENOUGH_SPACE,
     WRITING_NOT_ALLOWED,
     OFF_LIMITS,
-    // WORKER -> MASTER
+    // ----- WORKER -> MASTER -----
     LECTURA_REALIZADA,   // Worker envía resultado de lectura
     QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
-    // TODO
-    // QUERY_CONTROL
-    LECTURA,
-    FIN_QUERY,
     QUERY_DESALOJADA,
-    // MASTER -> WORKER
+    // ----- MASTER -> WORKER -----
     ENVIAR_QUERY, // Master asigna query al worker
     DESALOJAR_QUERY,
-    // QUERY_CONTROL -> MASTER
-    // MASTER -> QUERY_CONTROL
-    RESULTADO_LECTURA, // Reenvío de lectura del worker
-    QUERY_COMPLETADA,  // Query finalizó correctamente
-    QUERY_ERROR        // Query finalizó con error
+    // ----- MASTER -> QUERY_CONTROL -----
+    // LECTURA_REALIZADA,  // Master envía resultado de lectura a Query Control
+    QUERY_COMPLETADA, // Query finalizó correctamente
+    QUERY_ERROR       // Query finalizó con error
 } t_opcode;
 
 // ---------- Estructuras de datos ----------

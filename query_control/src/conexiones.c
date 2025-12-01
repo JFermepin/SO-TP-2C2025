@@ -62,10 +62,11 @@ int atender_conexion_master() {
         }
 
         switch(paquete->opcode) {
-        case LECTURA:
+        case LECTURA_REALIZADA:
             log_info(logger_query_control, "## Lectura realizada: File <File:Tag>, contenido: <CONTENIDO>"); // TODO
             break;
-        case FIN_QUERY:
+        case QUERY_COMPLETADA:
+        case QUERY_ERROR:
             log_info(logger_query_control, "## Query Finalizada - <MOTIVO>"); // TODO
             seguir = 0;
             break;
