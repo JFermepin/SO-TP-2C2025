@@ -58,4 +58,8 @@ extern t_config *tabla_hash;
 // FDs
 extern int fd_storage;
 
+// Semaforos para el bitmap y tabla hash
+extern pthread_mutex_t mutex_bitmap;
+extern pthread_rwlock_t lock_tabla_hash;
+
 #endif

@@ -6,6 +6,7 @@
 void inicializar_storage(char *archivo_config);
 void inicializar_logger_storage();
 void inicializar_config_storage(char *archivo_config);
+void inicializar_semaforos();
 void inicializar_fs();
 void inicializar_paths();
 

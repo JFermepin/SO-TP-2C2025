@@ -38,4 +38,8 @@ t_config *tabla_hash;
 // FDs
 int fd_storage;
 
+// Semaforos para el bitmap y tabla hash
+pthread_mutex_t mutex_bitmap;
+pthread_rwlock_t lock_tabla_hash;
+
 #endif

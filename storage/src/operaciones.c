@@ -1,4 +1,5 @@
 #include "../include/operaciones.h"
+#include "../include/hash.h"
 
 /*********************************************/
 // Operaciones de Storage
@@ -136,14 +137,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
             unlink(path_bloque_logico);
 
             // Chequear si nadie más referencia al bloque físico
-            struct stat st;
-            if(stat(path_bloque_fisico, &st) == 0) {
-                if(st.st_nlink == 1) {
-                    // Nadie más lo usa → liberar en bitmap
-                    bitarray_clean_bit(bitmap, atoi(bloque_fisico));
-                    log_info(logger_storage, "Bloque físico %d liberado", atoi(bloque_fisico));
-                }
-            }
+            liberar_bloque_si_corrresponde(path_bloque_fisico, atoi(bloque_fisico));
 
             remove(path_bloque_logico);
             free(path_bloque_fisico);
@@ -353,11 +347,12 @@ t_opcode commit_tag(char *file, char *tag) {
 
         free(buffer);
 
+        char *bloque_preexistente = obtener_bloque_hash(hash);
+
         // Chequear si el hash está en la tabla
-        if(config_has_property(tabla_hash, hash)) {
+        if(bloque_preexistente != NULL) {
 
             // HASH YA EXISTE → deduplicar
-            char *bloque_preexistente = config_get_string_value(tabla_hash, hash);
 
             // Deslinkear el bloque logico
             unlink(path_bloque_logico);
@@ -367,14 +362,7 @@ t_opcode commit_tag(char *file, char *tag) {
             char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
 
             // Chequear si nadie más referencia al bloque físico
-            struct stat st;
-            if(stat(path_bloque_fisico_viejo, &st) == 0) {
-                if(st.st_nlink == 1) {
-                    // Nadie más lo usa → liberar en bitmap
-                    bitarray_clean_bit(bitmap, atoi(bloque_fisico));
-                    log_info(logger_storage, "Bloque físico %d liberado", atoi(bloque_fisico));
-                }
-            }
+            liberar_bloque_si_corrresponde(path_bloque_fisico_viejo, atoi(bloque_fisico));
 
             free(path_bloque_fisico_viejo);
 
@@ -393,7 +381,8 @@ t_opcode commit_tag(char *file, char *tag) {
 
             // NUEVO HASH → agregar a tabla hash
             char *bloque_fisico_actual = string_from_format("block%04d", atoi(bloques_fisicos[i]));
-            config_set_value(tabla_hash, hash, bloque_fisico_actual);
+
+            agregar_bloque_hash(hash, bloque_fisico_actual);
 
             log_info(logger_storage, "Commit FILE:TAG %s:%s : Hash nuevo agregado para bloque físico %s", file, tag, bloque_fisico_actual);
 
@@ -476,7 +465,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     if(bloque_fisico == 0) {
 
         // Asignar un bloque físico libre
-        int bloque_libre = buscar_bloque_libre();
+        int bloque_libre = buscar_bloque_libre_y_ocuparlo();
         if(bloque_libre == -1) {
             log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
             free(path_tag);
@@ -491,14 +480,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         unlink(path_bloque_logico);
 
         // Chequear si nadie más referencia al bloque físico (hace falta??? Es el bloque 0...)
-        struct stat st;
-        if(stat(path_bloque_fisico_actual, &st) == 0) {
-            if(st.st_nlink == 1) {
-                // Nadie más lo usa → liberar en bitmap
-                bitarray_clean_bit(bitmap, bloque_fisico);
-                log_info(logger_storage, "Bloque físico %d liberado", bloque_fisico);
-            }
-        }
+        liberar_bloque_si_corrresponde(path_bloque_fisico_actual, bloque_fisico);
 
         free(path_bloque_fisico_actual);
 
@@ -506,7 +488,6 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         path_bloque_fisico_final = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_libre);
 
         link(path_bloque_fisico_final, path_bloque_logico); // Linkear el bloque lógico al nuevo bloque físico
-        bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
         // Actualizar el bloque físico asignado en la metadata
         bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
@@ -527,7 +508,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 log_info(logger_storage, "Bloque físico %d está siendo usado por más de un bloque lógico", bloque_fisico);
 
                 // Se esta usando por mas de un bloque logico → asignar otro bloque físico libre
-                int bloque_libre = buscar_bloque_libre();
+                int bloque_libre = buscar_bloque_libre_y_ocuparlo();
                 if(bloque_libre == -1) {
                     log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
                     free(path_tag);

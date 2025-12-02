@@ -98,14 +98,42 @@ void cargar_bitmap() {
     log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
 }
 
-int buscar_bloque_libre() {
+int buscar_bloque_libre_y_ocuparlo() {
+
     // Recorremos los bits del bitmap buscando un bloque libre (empezando desde el 1, ya que el 0 está reservado)
+
+    pthread_mutex_lock(&mutex_bitmap);
+
     for(int i = 1; i < BLOCK_COUNT; i++) {
         if(bitarray_test_bit(bitmap, i) == 0) {
+
+            bitarray_set_bit(bitmap, i); // Marcar el bloque como usado
+            msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+
+            pthread_mutex_unlock(&mutex_bitmap);
             log_info(logger_storage, "Bloque libre encontrado: %d", i);
+
             return i;
         }
     }
+
+    pthread_mutex_unlock(&mutex_bitmap);
+
     log_info(logger_storage, "No se encontraron bloques libres");
+
     return -1;
+}
+
+void liberar_bloque_si_corrresponde(char *path_bloque, int bloque) {
+
+    struct stat st;
+    if(stat(path_bloque, &st) == 0) {
+        if(st.st_nlink == 1) {
+            // Nadie más lo usa → liberar en bitmap
+            pthread_mutex_lock(&mutex_bitmap);
+            bitarray_clean_bit(bitmap, bloque);
+            pthread_mutex_unlock(&mutex_bitmap);
+            log_info(logger_storage, "Bloque físico %d liberado", bloque);
+        }
+    }
 }
