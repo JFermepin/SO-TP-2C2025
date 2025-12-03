@@ -1,8 +1,23 @@
 #include "gestor_worker.h"
 
-void inicializar_conexiones_worker();
-void conectarse_a_storage();
-void conectarse_a_master();
-void* atender_conexion_storage();
-void* atender_conexion_master();
-void handshake(int);
+int inicializar_conexiones_worker();
+int conectarse_a_storage();
+int conectarse_a_master();
+void *atender_conexion_storage();
+void *atender_conexion_master();
+int handshake(int);
+
+void manejar_enviar_query(t_paquete *paquete);
+void manejar_desalojo_query(void);
+
+void storage_create(const char *file, const char *tag);
+void storage_truncate(const char *file, const char *tag, int size);
+void storage_tag(const char *file, const char *tag, const char *new_file, const char *new_tag);
+void storage_commit(const char *file, const char *tag);
+void storage_delete(const char *file, const char *tag);
+
+int storage_read_block(const char *file, const char *tag, int page_number, void *dest_buffer, int block_size);
+int storage_write_block(const char *file, const char *tag, int page_number, const void *src_buffer, int block_size);
+
+void master_send_read(uint32_t query_id, const char *contenido);
+void master_notify_end(uint32_t query_id);

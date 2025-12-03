@@ -218,7 +218,12 @@ void *atender_conexion_worker(void *socket_worker) {
             log_warning(logger_storage, "Operación no reconocida: %d", paquete->opcode);
             // responder_error(fd_worker);
             break;
+            close(fd_worker);
+            Q_WORKERS--;
+            log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", Q_WORKERS); // Aca agregar el ID del Worker
+            return NULL;
         }
+            return NULL;
         }
         destruir_paquete(paquete);
     }
