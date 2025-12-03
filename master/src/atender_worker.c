@@ -88,7 +88,7 @@ void eliminar_worker(t_worker* worker) {
         }
         log_info(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker->worker_id);
         // Decrementar nivel de multiprocesamiento
-        disminuirNivelMultiprocesamiento();
+        eliminar_worker_conectado(worker);
     }
     // Buscar y remover worker de la lista de workers conectados
     bool worker_encontrado = false;
@@ -119,13 +119,8 @@ void eliminar_worker(t_worker* worker) {
     int worker_id_temp = worker->worker_id; // Guardar ID antes de liberar
     free(worker);
     
-    // Obtener tamaño de lista de forma thread-safe para log
-    pthread_mutex_lock(&mutex_workers_conectados);
-    int workers_activos = list_size(workers_conectados);
-    pthread_mutex_unlock(&mutex_workers_conectados);
-    
     log_trace(logger_master, "Worker %d eliminado completamente. Workers activos: %d", 
-             worker_id_temp, workers_activos);
+             worker_id_temp, cantidad_workers_conectados());
 }
 
 
