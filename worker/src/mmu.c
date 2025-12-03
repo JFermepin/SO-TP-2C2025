@@ -1,4 +1,5 @@
 #include "../include/mmu.h"
+#include "../include/conexiones.h"
 #include "../include/types.h"
 #include <limits.h>
 #include <stdbool.h>

@@ -32,7 +32,7 @@ void run_query(t_query_local *query) {
             break;
         }
 
-        if(query->desalojada || master_requested_desalojo(qid)) {
+        if(query->desalojada) {
             printf("## Query %d: Desalojada por pedido del Master\n", qid);
             mmu_flush_all(qid);
             query->desalojada = false;

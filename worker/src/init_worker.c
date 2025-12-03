@@ -1,5 +1,6 @@
 #include "../include/init_worker.h"
 #include "../include/conexiones.h"
+#include "../include/mmu.h"
 #include "../include/query_interpreter/fetcher.h"
 #include "../include/query_interpreter/query_local.h"
 #include <stdio.h>

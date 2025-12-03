@@ -236,3 +236,150 @@ int handshake(int fd_servidor) {
     destruir_paquete(handshake_data);
     return 0;
 }
+
+static int esperar_respuesta_storage() {
+    t_paquete *respuesta = recibir_paquete(socket_storage);
+
+    if(respuesta == NULL) {
+        log_error(logger_worker, "Error: Desconexión o fallo al recibir respuesta de Storage.");
+        return -1;
+    }
+
+    int resultado = 0;
+    if(respuesta->opcode != OK) {
+        log_warning(logger_worker, "Storage respondió con error (Opcode: %d)", respuesta->opcode);
+        resultado = -1;
+    } else {
+        log_debug(logger_worker, "Storage respondió OK.");
+    }
+
+    destruir_paquete(respuesta);
+    return resultado;
+}
+
+void storage_create(const char *file, const char *tag) {
+    t_paquete *paquete = crear_paquete(CREATE_FILE);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    esperar_respuesta_storage();
+}
+
+void storage_truncate(const char *file, const char *tag, int size) {
+    t_paquete *paquete = crear_paquete(TRUNCATE_FILE);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+    cargar_int_al_buffer(paquete->buffer, size);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    esperar_respuesta_storage();
+}
+
+void storage_tag(const char *file, const char *tag, const char *new_file, const char *new_tag) {
+    t_paquete *paquete = crear_paquete(CREATE_TAG);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+    cargar_string_al_buffer(paquete->buffer, (char *)new_file);
+    cargar_string_al_buffer(paquete->buffer, (char *)new_tag);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    esperar_respuesta_storage();
+}
+
+void storage_commit(const char *file, const char *tag) {
+    t_paquete *paquete = crear_paquete(COMMIT_TAG);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    esperar_respuesta_storage();
+}
+
+void storage_delete(const char *file, const char *tag) {
+    t_paquete *paquete = crear_paquete(DELETE_TAG);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    esperar_respuesta_storage();
+}
+
+int storage_read_block(const char *file, const char *tag, int page_number, void *dest_buffer, int block_size) {
+    t_paquete *paquete = crear_paquete(READ_BLOCK);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+    cargar_int_al_buffer(paquete->buffer, page_number);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    t_paquete *respuesta = recibir_paquete(socket_storage);
+    if(!respuesta)
+        return -1;
+
+    if(respuesta->opcode != OK && respuesta->opcode != LECTURA_REALIZADA) {
+        log_error(logger_worker, "Error leyendo bloque. Storage Code: %d", respuesta->opcode);
+        destruir_paquete(respuesta);
+        return -1;
+    }
+
+    if(respuesta->buffer->size > 0 && respuesta->buffer->stream != NULL) {
+        memcpy(dest_buffer, respuesta->buffer->stream, block_size);
+    } else {
+        memset(dest_buffer, 0, block_size);
+    }
+
+    destruir_paquete(respuesta);
+    return 0;
+}
+
+int storage_write_block(const char *file, const char *tag, int page_number, const void *src_buffer, int block_size) {
+    t_paquete *paquete = crear_paquete(WRITE_BLOCK);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)file);
+    cargar_string_al_buffer(paquete->buffer, (char *)tag);
+    cargar_int_al_buffer(paquete->buffer, page_number);
+
+    cargar_string_al_buffer(paquete->buffer, (char *)src_buffer);
+
+    enviar_paquete(paquete, socket_storage);
+    destruir_paquete(paquete);
+
+    return esperar_respuesta_storage();
+}
+
+void master_send_read(uint32_t query_id, const char *contenido) {
+    t_paquete *paquete = crear_paquete(LECTURA_REALIZADA);
+
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
+    cargar_string_al_buffer(paquete->buffer, (char *)contenido);
+
+    enviar_paquete(paquete, socket_master);
+    destruir_paquete(paquete);
+}
+
+void master_notify_end(uint32_t query_id) {
+    t_paquete *paquete = crear_paquete(QUERY_FINALIZADA_OK);
+
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
+
+    enviar_paquete(paquete, socket_master);
+    destruir_paquete(paquete);
+}
