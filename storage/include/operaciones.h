@@ -14,6 +14,7 @@ t_opcode tag_file(char *, char *, char *, char *);
 t_opcode commit_tag(char *, char *);
 t_opcode escribir_bloque(char *, char *, void *, int);
 t_opcode leer_bloque(char *, char *, void *, int);
+t_opcode eliminar_tag(char *, char *);
 
 /*********************************************/
 // Funciones auxiliares

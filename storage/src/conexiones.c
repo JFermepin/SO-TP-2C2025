@@ -31,6 +31,12 @@ void gestionar_clientes() {
                 Q_WORKERS++;
                 log_info(logger_storage, "Se conectó un worker. ID: %d. Cantidad de workers conectados: %d. Creando hilo para su conexion...", id_worker, Q_WORKERS);
 
+                // envio block_size
+                t_paquete *p = crear_paquete(HANDSHAKE);
+                cargar_int_al_buffer(p->buffer, BLOCK_SIZE);
+                enviar_paquete(p, fd_cliente);
+                destruir_paquete(p);
+
                 // Reservar memoria para pasar el socket al hilo
                 int *worker_socket = malloc(sizeof(int));
                 *worker_socket = fd_cliente;

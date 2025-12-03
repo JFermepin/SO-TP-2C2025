@@ -9,6 +9,7 @@
 void inicializar_storage(char *archivo_config) {
     inicializar_config_storage(archivo_config);
     inicializar_logger_storage();
+    inicializar_semaforos();
     inicializar_fs();
 }
 
@@ -37,6 +38,11 @@ void inicializar_config_storage(char *archivo_config) {
     RETARDO_OPERACION = config_get_int_value(config_storage, "RETARDO_OPERACION");
     RETARDO_ACCESO_BLOQUE = config_get_int_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
+}
+
+void inicializar_semaforos() {
+    pthread_mutex_init(&mutex_bitmap, NULL);
+    pthread_rwlock_init(&lock_tabla_hash, NULL);
 }
 
 void inicializar_fs() {

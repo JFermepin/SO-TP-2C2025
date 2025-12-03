@@ -5,6 +5,7 @@
 
 void crear_bitmap();
 void cargar_bitmap();
-int buscar_bloque_libre();
+int buscar_bloque_libre_y_ocuparlo();
+void liberar_bloque_si_corrresponde(char *, int);
 
 #endif

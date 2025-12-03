@@ -2,6 +2,7 @@
 #include "../include/comunicacion.h"
 #include "../include/estructuras.h"
 #include "../include/planificadores.h"
+#include "../include/comunicacion.h"
 
 void *atender_conexion_query_control(void *query_ptr) {
     t_query *query = (t_query *)query_ptr;

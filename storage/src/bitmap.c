@@ -1,4 +1,5 @@
 #include "../include/bitmap.h"
+#include "../include/hash.h"
 #include "../include/operaciones.h"
 
 void crear_bitmap() {
@@ -98,14 +99,64 @@ void cargar_bitmap() {
     log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
 }
 
-int buscar_bloque_libre() {
+int buscar_bloque_libre_y_ocuparlo() {
+
     // Recorremos los bits del bitmap buscando un bloque libre (empezando desde el 1, ya que el 0 está reservado)
+
+    pthread_mutex_lock(&mutex_bitmap);
+
     for(int i = 1; i < BLOCK_COUNT; i++) {
         if(bitarray_test_bit(bitmap, i) == 0) {
+
+            bitarray_set_bit(bitmap, i); // Marcar el bloque como usado
+            msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+
+            pthread_mutex_unlock(&mutex_bitmap);
             log_info(logger_storage, "Bloque libre encontrado: %d", i);
+
             return i;
         }
     }
+
+    pthread_mutex_unlock(&mutex_bitmap);
+
     log_info(logger_storage, "No se encontraron bloques libres");
+
     return -1;
+}
+
+void liberar_bloque_si_corrresponde(char *path_bloque_fisico, int bloque_fisico) {
+
+    struct stat st;
+    if(stat(path_bloque_fisico, &st) == 0) {
+        if(st.st_nlink == 1) {
+            // Nadie más lo usa → liberar en bitmap
+            pthread_mutex_lock(&mutex_bitmap);
+
+            bitarray_clean_bit(bitmap, bloque_fisico); // Marcar el bloque como libre
+            msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+
+            FILE *f = fopen(path_bloque_fisico, "rb");
+            if(!f) {
+                log_error(logger_storage, "No se pudo abrir el bloque fisico %d en: %s", bloque_fisico, path_bloque_fisico);
+                free(path_bloque_fisico);
+                abort();
+            }
+
+            // Leer contenido completo
+            void *buffer = malloc(BLOCK_SIZE);
+            fread(buffer, 1, BLOCK_SIZE, f);
+            fclose(f);
+
+            // Calcular hash
+            char *hash = crypto_md5(buffer, BLOCK_SIZE);
+
+            free(buffer);
+
+            eliminar_bloque_hash(hash); // Eliminar hash en caso de que exista en la tabla
+
+            pthread_mutex_unlock(&mutex_bitmap);
+            log_info(logger_storage, "Bloque físico %d liberado", bloque_fisico);
+        }
+    }
 }
