@@ -42,7 +42,9 @@ void inicializar_config_storage(char *archivo_config) {
 
 void inicializar_semaforos() {
     pthread_mutex_init(&mutex_bitmap, NULL);
+    pthread_mutex_init(&mutex_dict_locks_tags, NULL);
     pthread_rwlock_init(&lock_tabla_hash, NULL);
+    dict_locks_tags = dictionary_create();
 }
 
 void inicializar_fs() {

@@ -62,4 +62,8 @@ extern int fd_storage;
 extern pthread_mutex_t mutex_bitmap;
 extern pthread_rwlock_t lock_tabla_hash;
 
+// Diccionario de locks para FILE:TAGS
+extern pthread_mutex_t mutex_dict_locks_tags;
+extern t_dictionary *dict_locks_tags;
+
 #endif

@@ -42,4 +42,8 @@ int fd_storage;
 pthread_mutex_t mutex_bitmap;
 pthread_rwlock_t lock_tabla_hash;
 
+// Diccionario de locks para FILE:TAGS
+pthread_mutex_t mutex_dict_locks_tags;
+t_dictionary *dict_locks_tags;
+
 #endif

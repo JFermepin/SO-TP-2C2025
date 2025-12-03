@@ -7,6 +7,26 @@
 
 t_opcode crear_file(char *file, char *tag) {
 
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    // Creamos un lock para el file:tag
+    pthread_rwlock_t *lock = malloc(sizeof(pthread_rwlock_t));
+    pthread_rwlock_init(lock, NULL);
+
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    if(dictionary_has_key(dict_locks_tags, file_tag)) {
+        pthread_mutex_unlock(&mutex_dict_locks_tags);
+        free(lock);
+        free(file_tag);
+        log_warning(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
+        return FILE_TAG_ALREADY_EXISTS;
+    } else {
+        dictionary_put(dict_locks_tags, file_tag, lock);
+        pthread_mutex_unlock(&mutex_dict_locks_tags);
+    }
+
+    pthread_rwlock_wrlock(lock);
+
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_file = string_from_format("%s/%s/", PATH_FILES, file);
@@ -69,6 +89,9 @@ t_opcode crear_file(char *file, char *tag) {
         free(path_file);
         free(path_tag);
         free(path_logical_blocks);
+        free(file_tag);
+
+        pthread_rwlock_unlock(lock);
 
         return OK;
 
@@ -76,28 +99,34 @@ t_opcode crear_file(char *file, char *tag) {
         log_warning(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
         free(path_file);
         free(path_tag);
+
+        pthread_rwlock_unlock(lock);
+
         return FILE_TAG_ALREADY_EXISTS;
     }
 }
 
 t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
-
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
-
-    // Validación inicial (que exista y tamaño válido)
 
     if(!existe_path(path_tag)) {
         log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
-
     if(tamanio_nuevo < 0 || tamanio_nuevo % BLOCK_SIZE != 0) {
         log_error(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. Tamaño nuevo inválido: %d", file, tag, tamanio_nuevo);
         return NOT_ENOUGH_SPACE;
     }
+
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
+    // Validación inicial (que exista y tamaño válido)
 
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
@@ -191,21 +220,22 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
     config_set_value(config_metadata, "TAMAÑO", tamanio_texto);
     config_save(config_metadata);
 
-    log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente a %d bytes", file, tag, tamanio_nuevo);
-
     // Liberar memoria
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+
+    free(file_tag);
     free(tamanio_texto);
     free(path_tag);
     free(path_metadata);
     string_array_destroy(bloques_fisicos);
     config_destroy(config_metadata);
 
+    log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente a %d bytes", file, tag, tamanio_nuevo);
+
     return OK;
 }
 
 t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino) {
-
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag_origen = string_from_format("%s/%s/%s", PATH_FILES, file_origen, tag_origen);
     char *path_tag_destino = string_from_format("%s/%s/%s", PATH_FILES, file_destino, tag_destino);
@@ -224,11 +254,20 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
         return FILE_TAG_ALREADY_EXISTS;
     }
 
+    char *file_tag_origen = string_from_format("%s:%s", file_origen, tag_origen);
+
+    pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag_origen));
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     // Crear el nuevo FILE:TAG
     t_opcode resultado_creacion = crear_file(file_destino, tag_destino);
 
     if(resultado_creacion != OK) {
+        pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag_origen));
+        free(file_tag_origen);
         log_error(logger_storage, "Error creando el FILE:TAG %s:%s para el tagueo desde %s:%s", file_destino, tag_destino, file_origen, tag_origen);
+
         return resultado_creacion;
     }
 
@@ -278,6 +317,9 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
 
     config_save(config_metadata_destino);
 
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag_origen));
+
+    free(file_tag_origen);
     free(tamanio_texto);
     free(bloques_texto);
     free(path_tag_destino);
@@ -286,12 +328,12 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     config_destroy(config_metadata_destino);
     string_array_destroy(bloques_fisicos_origen);
 
+    log_info(logger_storage, "Tagueo desde %s:%s a %s:%s realizado correctamente", file_origen, tag_origen, file_destino, tag_destino);
+
     return OK;
 }
 
 t_opcode commit_tag(char *file, char *tag) {
-
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -302,6 +344,12 @@ t_opcode commit_tag(char *file, char *tag) {
         return FILE_TAG_NOT_FOUND;
     }
 
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
+    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -309,7 +357,9 @@ t_opcode commit_tag(char *file, char *tag) {
     // Si está committeado, no hacer nada
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
+        pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
         log_info(logger_storage, "Commit del FILE:TAG %s:%s realizado. El TAG ya se encontraba en estado COMMITED", file, tag);
+        free(file_tag);
         free(path_tag);
         free(path_metadata);
         config_destroy(config_metadata);
@@ -402,6 +452,9 @@ t_opcode commit_tag(char *file, char *tag) {
     config_set_value(config_metadata, "BLOCKS", bloques_texto);
     config_save(config_metadata);
 
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+
+    free(file_tag);
     free(bloques_texto);
     free(path_tag);
     free(path_metadata);
@@ -416,8 +469,6 @@ t_opcode commit_tag(char *file, char *tag) {
 
 t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
-
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
     // Validación inicial (que exista)
@@ -427,6 +478,12 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         return FILE_TAG_NOT_FOUND;
     }
 
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -434,6 +491,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     // Si está committeado, no se puede escribir
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
+        pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
         log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
         free(path_tag);
         free(path_metadata);
@@ -448,6 +506,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
 
     if(!existe_path(path_bloque_logico)) {
+        pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
         log_info(logger_storage, "Escritura del FILE:TAG %s:%s detenido. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_metadata);
@@ -468,6 +527,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         // Asignar un bloque físico libre
         int bloque_libre = buscar_bloque_libre_y_ocuparlo();
         if(bloque_libre == -1) {
+            pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
             log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
             free(path_tag);
             free(path_metadata);
@@ -511,6 +571,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 // Se esta usando por mas de un bloque logico → asignar otro bloque físico libre
                 int bloque_libre = buscar_bloque_libre_y_ocuparlo();
                 if(bloque_libre == -1) {
+                    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
                     log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
                     free(path_tag);
                     free(path_metadata);
@@ -565,7 +626,8 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
 
     fwrite(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
-    log_info(logger_storage, "Escritura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
 
     // Liberar memoria
     free(path_tag);
@@ -575,12 +637,12 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     string_array_destroy(bloques_fisicos);
     config_destroy(config_metadata);
 
+    log_info(logger_storage, "Escritura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+
     return OK;
 }
 
 t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
-
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -601,6 +663,11 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
         return OFF_LIMITS;
     }
 
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag));
+
+    sleep(RETARDO_OPERACION / 1000);     // Retardo en segundos
     sleep(RETARDO_ACCESO_BLOQUE / 1000); // Retardo en segundos para leer el bloque
 
     FILE *f = fopen(path_bloque_logico, "rb");
@@ -614,18 +681,18 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
     fread(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
 
-    log_info(logger_storage, "Lectura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
 
     // Liberar memoria
     free(path_tag);
     free(path_bloque_logico);
 
+    log_info(logger_storage, "Lectura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+
     return OK;
 }
 
 t_opcode eliminar_tag(char *file, char *tag) {
-
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
@@ -642,6 +709,12 @@ t_opcode eliminar_tag(char *file, char *tag) {
         return WRITING_NOT_ALLOWED;
     }
 
+    char *file_tag = string_from_format("%s:%s", file, tag);
+
+    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+
+    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -653,7 +726,7 @@ t_opcode eliminar_tag(char *file, char *tag) {
     // Recorremos los bloques logicos y revisamos la tabla hash
     int cantidad_bloques = string_array_size(bloques_fisicos);
 
-    for(int i = 0; i < cantidad_bloques; i++) {
+    for(int i = cantidad_bloques - 1; i >= 0; i--) {
 
         char *path_bloque_logico = string_from_format("%s/%06d.dat", path_logical_blocks, i);
 
@@ -662,7 +735,7 @@ t_opcode eliminar_tag(char *file, char *tag) {
         remove(path_bloque_logico);
 
         // Liberar bloque físico actual
-        char *bloque_fisico = bloques_fisicos[i];
+        char *bloque_fisico = string_array_pop(bloques_fisicos);
         char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
 
         // Chequear si nadie más referencia al bloque físico
@@ -670,6 +743,7 @@ t_opcode eliminar_tag(char *file, char *tag) {
 
         free(path_bloque_fisico);
         free(path_bloque_logico);
+        free(bloque_fisico);
     }
 
     // Eliminar metadata y directorios
@@ -677,6 +751,21 @@ t_opcode eliminar_tag(char *file, char *tag) {
     config_destroy(config_metadata);
     remove(path_metadata);
     rmdir(path_tag);
+
+    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+
+    // Eliminar el lock del diccionario
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    if(dictionary_has_key(dict_locks_tags, file_tag)) {
+        dictionary_remove_and_destroy(dict_locks_tags, file_tag, free);
+    }
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    free(file_tag);
+    free(path_tag);
+    free(path_metadata);
+    free(path_logical_blocks);
+    string_array_destroy(bloques_fisicos);
 
     log_info(logger_storage, "FILE:TAG %s:%s eliminado correctamente", file, tag);
 
