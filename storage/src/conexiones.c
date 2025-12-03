@@ -32,7 +32,7 @@ void gestionar_clientes() {
                 log_info(logger_storage, "Se conectó un worker. ID: %d. Cantidad de workers conectados: %d. Creando hilo para su conexion...", id_worker, Q_WORKERS);
 
                 // envio block_size
-                t_paquete *p = crear_paquete(BLOCK_SIZE);
+                t_paquete *p = crear_paquete(HANDSHAKE);
                 cargar_int_al_buffer(p->buffer, BLOCK_SIZE);
                 enviar_paquete(p, fd_cliente);
                 destruir_paquete(p);
