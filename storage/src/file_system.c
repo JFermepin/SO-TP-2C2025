@@ -56,7 +56,7 @@ void formatear_directorio(char *path_base, char *excepcion) {
                 abort();
             }
         } else {
-            if(unlink(path) == -1) {
+            if(remove(path) == -1) {
                 log_error(logger_storage, "Error eliminando archivo %s: %s", path, strerror(errno));
                 abort();
             }

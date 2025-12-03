@@ -221,15 +221,3 @@ void *atender_conexion_worker(void *socket_worker) {
     log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", Q_WORKERS); // Aca agregar el ID del Worker
     return NULL;
 }
-
-// void responder_ok(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_OK);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }
-
-// void responder_error(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_ERROR);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }

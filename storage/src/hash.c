@@ -53,6 +53,7 @@ void agregar_bloque_hash(char *hash, char *bloque_fisico) {
 
 void eliminar_bloque_hash(char *hash) {
     pthread_rwlock_wrlock(&lock_tabla_hash);
+
     if(config_has_property(tabla_hash, hash)) {
         config_remove_key(tabla_hash, hash);
         config_save(tabla_hash);
@@ -60,5 +61,6 @@ void eliminar_bloque_hash(char *hash) {
     } else {
         log_info(logger_storage, "El hash %s no existe en la tabla hash. No se puede eliminar.", hash);
     }
+
     pthread_rwlock_unlock(&lock_tabla_hash);
 }

@@ -1,4 +1,5 @@
 #include "../include/bitmap.h"
+#include "../include/hash.h"
 #include "../include/operaciones.h"
 
 void crear_bitmap() {
@@ -124,16 +125,38 @@ int buscar_bloque_libre_y_ocuparlo() {
     return -1;
 }
 
-void liberar_bloque_si_corrresponde(char *path_bloque, int bloque) {
+void liberar_bloque_si_corrresponde(char *path_bloque_fisico, int bloque_fisico) {
 
     struct stat st;
-    if(stat(path_bloque, &st) == 0) {
+    if(stat(path_bloque_fisico, &st) == 0) {
         if(st.st_nlink == 1) {
             // Nadie más lo usa → liberar en bitmap
             pthread_mutex_lock(&mutex_bitmap);
-            bitarray_clean_bit(bitmap, bloque);
+
+            bitarray_clean_bit(bitmap, bloque_fisico); // Marcar el bloque como libre
+            msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+
+            FILE *f = fopen(path_bloque_fisico, "rb");
+            if(!f) {
+                log_error(logger_storage, "No se pudo abrir el bloque fisico %d en: %s", bloque_fisico, path_bloque_fisico);
+                free(path_bloque_fisico);
+                abort();
+            }
+
+            // Leer contenido completo
+            void *buffer = malloc(BLOCK_SIZE);
+            fread(buffer, 1, BLOCK_SIZE, f);
+            fclose(f);
+
+            // Calcular hash
+            char *hash = crypto_md5(buffer, BLOCK_SIZE);
+
+            free(buffer);
+
+            eliminar_bloque_hash(hash); // Eliminar hash en caso de que exista en la tabla
+
             pthread_mutex_unlock(&mutex_bitmap);
-            log_info(logger_storage, "Bloque físico %d liberado", bloque);
+            log_info(logger_storage, "Bloque físico %d liberado", bloque_fisico);
         }
     }
 }

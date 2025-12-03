@@ -173,6 +173,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
         }
 
         bitarray_set_bit(bitmap, 0); // Marcar bloque 0 como usado
+        msync(bitmap->bitarray, bitmap->size, MS_SYNC);
 
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
@@ -528,7 +529,6 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 path_bloque_fisico_final = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, bloque_libre);
 
                 link(path_bloque_fisico_final, path_bloque_logico); // Linkear el bloque lógico al nuevo bloque físico
-                bitarray_set_bit(bitmap, bloque_libre);             // Marcar el bloque como usado en el bitmap
 
                 // Actualizar el bloque físico asignado en la metadata
                 bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
@@ -642,27 +642,43 @@ t_opcode eliminar_tag(char *file, char *tag) {
         return WRITING_NOT_ALLOWED;
     }
 
-    // ELiminar un tag seria truncar a 0 y luego eliminar el directorio
-    t_opcode resultado = truncar_file(file, tag, 0);
-    if(resultado != OK) {
-        log_error(logger_storage, "Error truncando el FILE:TAG %s:%s antes de la eliminación", file, tag);
-        free(path_tag);
-        return resultado;
+    // Abrir metadata
+    char *path_metadata = string_from_format("%s/metadata.config", path_tag);
+    t_config *config_metadata = config_create(path_metadata);
+
+    // Bloques
+    char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
+    char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
+
+    // Recorremos los bloques logicos y revisamos la tabla hash
+    int cantidad_bloques = string_array_size(bloques_fisicos);
+
+    for(int i = 0; i < cantidad_bloques; i++) {
+
+        char *path_bloque_logico = string_from_format("%s/%06d.dat", path_logical_blocks, i);
+
+        // Deslinkear el bloque logico
+        unlink(path_bloque_logico);
+        remove(path_bloque_logico);
+
+        // Liberar bloque físico actual
+        char *bloque_fisico = bloques_fisicos[i];
+        char *path_bloque_fisico = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
+
+        // Chequear si nadie más referencia al bloque físico
+        liberar_bloque_si_corrresponde(path_bloque_fisico, atoi(bloque_fisico));
+
+        free(path_bloque_fisico);
+        free(path_bloque_logico);
     }
 
-    // Eliminar el directorio del tag
-    char *path_metadata = string_from_format("%s/metadata.config", path_tag);
-    char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
-
-    remove(path_metadata);
+    // Eliminar metadata y directorios
     rmdir(path_logical_blocks);
+    config_destroy(config_metadata);
+    remove(path_metadata);
     rmdir(path_tag);
 
     log_info(logger_storage, "FILE:TAG %s:%s eliminado correctamente", file, tag);
-
-    free(path_tag);
-    free(path_metadata);
-    free(path_logical_blocks);
 
     return OK;
 }
