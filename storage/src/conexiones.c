@@ -154,7 +154,7 @@ void *atender_conexion_worker(void *socket_worker) {
             break;
         }
         case COMMIT_TAG: {
-            int query_id;
+
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
@@ -170,7 +170,7 @@ void *atender_conexion_worker(void *socket_worker) {
         }
 
         case DELETE_TAG: {
-            int query_id;
+
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
@@ -204,7 +204,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
-            free(data);
+            // free(data); data no tiene que ser liberado manualmente
             break;
         }
 
