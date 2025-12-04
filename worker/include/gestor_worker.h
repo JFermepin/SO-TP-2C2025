@@ -10,13 +10,20 @@
 #include <commons/config.h>
 #include <commons/log.h>
 #include <commons/string.h>
+#include <limits.h>
 #include <pthread.h>
+#include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 // Variables generales
 extern char *CONFIG_PATH;
 extern int WORKER_ID;
+extern int TAM_PAGINA;
 
 // Logger y config
 extern t_log *logger_worker;
@@ -34,11 +41,7 @@ extern char *PATH_QUERIES;
 extern char *LOG_LEVEL;
 
 // FDs
-extern int socket_storage;
-extern int socket_master;
-
-// TIDs
-extern pthread_t tid_storage;
-extern pthread_t tid_master;
+extern int *socket_storage;
+extern int *socket_master;
 
 #endif

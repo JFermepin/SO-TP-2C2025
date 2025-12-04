@@ -6,7 +6,7 @@
 #include <stdio.h>
 
 int inicializar_worker() {
-    printf("Inicializando Worker...\n");
+
     if(inicializar_config_worker() == -1) {
         return -1;
     }
@@ -15,10 +15,14 @@ int inicializar_worker() {
         return -1;
     }
 
-    init_fetcher(PATH_QUERIES);
-    mmu_init(atoi(TAM_MEMORIA), 64, atoi(RETARDO_MEMORIA), ALGORITMO_REEMPLAZO);
+    if(conectarse_a_storage() == -1) {
+        return -1;
+    }
 
-    if(inicializar_conexiones_worker() == -1) {
+    init_fetcher(PATH_QUERIES);
+    mmu_init(atoi(TAM_MEMORIA), TAM_PAGINA, atoi(RETARDO_MEMORIA), ALGORITMO_REEMPLAZO);
+
+    if(conectarse_a_master() == -1) {
         return -1;
     }
 
@@ -26,7 +30,9 @@ int inicializar_worker() {
 }
 
 int inicializar_logger_worker() {
+
     // Creacion de logger
+
     t_log_level log_level = log_level_from_string(LOG_LEVEL);
     if(log_level == -1) {
         fprintf(stderr, "Error: Nivel de log inválido: %s\n", LOG_LEVEL);

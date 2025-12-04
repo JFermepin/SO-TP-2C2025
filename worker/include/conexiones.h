@@ -1,11 +1,14 @@
+#ifndef CONEXIONES_H_
+#define CONEXIONES_H_
+
 #include "gestor_worker.h"
 
-int inicializar_conexiones_worker();
 int conectarse_a_storage();
 int conectarse_a_master();
 void *atender_conexion_storage();
 void *atender_conexion_master();
 int handshake(int);
+int recibir_tamanio_pagina();
 
 void manejar_enviar_query(t_paquete *paquete);
 void manejar_desalojo_query(void);
@@ -21,3 +24,5 @@ int storage_write_block(const char *file, const char *tag, int page_number, cons
 
 void master_send_read(uint32_t query_id, const char *contenido);
 void master_notify_end(uint32_t query_id);
+
+#endif

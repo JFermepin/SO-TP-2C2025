@@ -3,103 +3,71 @@
 #include "../include/query_interpreter/fetcher.h"
 #include "../include/query_interpreter/query_local.h"
 #include "../include/types.h"
-#include <pthread.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-
-int inicializar_conexiones_worker() {
-
-    if(conectarse_a_storage() == -1) {
-        return -1;
-    }
-    if(conectarse_a_master() == -1) {
-        return -1;
-    }
-
-    return 0;
-}
 
 int conectarse_a_storage() {
 
-    log_debug(logger_worker, "Conectandose a Storage...");
+    log_trace(logger_worker, "Conectandose a Storage...");
 
     // Conectar como cliente a Storage
     int fd_servidor = crear_conexion(IP_STORAGE, PUERTO_STORAGE, logger_worker);
-    if(fd_servidor == -1) {
-        log_error(logger_worker, "No se pudo conectar con el Storage %s:%s.", IP_STORAGE, PUERTO_STORAGE);
-        return -1;
-    }
-
-    log_debug(logger_worker, "Conexión a Storage exitosa. IP: %s, Puerto: %s.", IP_STORAGE, PUERTO_STORAGE);
 
     // Enviar Handshake a Storage (ID)
-    if(handshake(fd_servidor) == -1) {
-        log_error(logger_worker, "Error al realizar handshake con Storage.");
-        close(fd_servidor);
-        return -1;
-    }
-
-    log_debug(logger_worker, "ID enviado a Storage");
+    handshake(fd_servidor);
+    log_trace(logger_worker, "ID enviado a Storage");
 
     // Reservar memoria para pasar el socket al hilo
-    socket_storage = fd_servidor;
+    socket_storage = malloc(sizeof(int));
+    *socket_storage = fd_servidor;
 
-    if(pthread_create(&tid_storage, NULL, atender_conexion_storage, NULL) != 0) {
+    recibir_tamanio_pagina();
+
+    pthread_t storage_tid;
+    if(pthread_create(&storage_tid, NULL, atender_conexion_storage, NULL) != 0) {
         log_error(logger_worker, "Error creando el hilo para Storage.");
-        close(fd_servidor);
-        socket_storage = -1;
+        free(socket_storage);
         return -1;
     }
 
-    log_debug(logger_worker, "Hilo para el Storage creado.");
-    
-    pthread_detach(tid_storage);
-    
+    pthread_detach(storage_tid);
+    log_trace(logger_worker, "Hilo para el Storage creado.");
+
     return 0;
 }
 
 int conectarse_a_master() {
 
-    log_debug(logger_worker, "Conectandose a Master...");
+    log_trace(logger_worker, "Conectandose a Master...");
 
-    // Conectar como cliente a Master
+    // Conectar como cliente a Storage
     int fd_servidor = crear_conexion(IP_MASTER, PUERTO_MASTER, logger_worker);
-    if(fd_servidor == -1) {
-        log_error(logger_worker, "No se pudo conectar con el Master %s:%s.", IP_MASTER, PUERTO_MASTER);
-        return -1;
-    }
 
     // Enviar Handshake a Master (ID)
-    if(handshake(fd_servidor) == -1) {
-        log_error(logger_worker, "Error al realizar handshake con Master.");
-        close(fd_servidor);
-        return -1;
-    }
+    handshake(fd_servidor);
+    log_trace(logger_worker, "ID enviado a Master");
 
-    log_debug(logger_worker, "ID enviado a Master");
+    // Reservar memoria para pasar el socket al hilo
+    socket_master = malloc(sizeof(int));
+    *socket_master = fd_servidor;
 
-    socket_master = fd_servidor;
-    if(pthread_create(&tid_master, NULL, atender_conexion_master, NULL) != 0) {
+    pthread_t master_tid;
+    if(pthread_create(&master_tid, NULL, atender_conexion_master, NULL) != 0) {
         log_error(logger_worker, "Error creando el hilo para Master.");
-        close(fd_servidor);
-        socket_master = -1;
+        free(socket_master);
         return -1;
     }
-    
-    log_debug(logger_worker, "Hilo para el Master creado.");
 
-    pthread_join(tid_master, NULL);
+    pthread_join(master_tid, NULL);
+    // TODO ver si aca se puede hacer detach tmb y mantener vivo al modulo desde otro lado
+    log_trace(logger_worker, "Hilo para el Master creado.");
 
     return 0;
 }
 
 void *atender_conexion_storage() {
 
-    // Bucle principal para atender peticiones del Storage
+    // Bucle principal para atender respuestas del Storage
     while(1) {
-        t_paquete *paquete = recibir_paquete(socket_storage);
+        t_paquete *paquete = recibir_paquete(*socket_storage);
 
         if(paquete == NULL) {
             log_error(logger_worker, "Error al recibir paquete de Storage o cliente desconectado");
@@ -107,19 +75,26 @@ void *atender_conexion_storage() {
         }
 
         switch(paquete->opcode) {
-        // TODO
+        case HANDSHAKE:
+            log_info(logger_worker, "Storage envió HANDSHAKE (TAM_PAGINA)");
+            extraer_int_de_buffer(paquete->buffer, &TAM_PAGINA);
+            log_info(logger_worker, "Tamaño de página recibido del Storage: %d bytes", TAM_PAGINA);
+            break;
+
+        case OK:
+            log_debug(logger_worker, "Storage respondió OK.");
+            break;
+
         default:
-            log_info(logger_worker, "Operación recibida: %d", paquete->opcode);
-            // log_warning(logger_worker, "Operación no reconocida: %d", paquete->opcode);
+            log_warning(logger_worker, "Storage respondió con error (Opcode: %d)", paquete->opcode);
             break;
         }
 
         destruir_paquete(paquete);
     }
 
-    close(socket_storage);
-    socket_storage = -1;
-    log_info(logger_worker, "Conexión cerrada con Storage");
+    close(*socket_storage);
+    log_trace(logger_worker, "Conexión cerrada con Storage");
     return NULL;
 }
 
@@ -127,7 +102,7 @@ void *atender_conexion_master() {
 
     // Bucle principal para atender peticiones del Master
     while(1) {
-        t_paquete *paquete = recibir_paquete(socket_master);
+        t_paquete *paquete = recibir_paquete(*socket_master);
 
         if(paquete == NULL) {
             log_error(logger_worker, "Error al recibir paquete de Master o cliente desconectado");
@@ -145,17 +120,15 @@ void *atender_conexion_master() {
             break;
 
         default:
-            log_warning(logger_worker,
-                        "[MASTER] Opcode no manejado: %d", paquete->opcode);
+            log_warning(logger_worker, "[MASTER] Opcode no manejado: %d", paquete->opcode);
             break;
         }
 
         destruir_paquete(paquete);
     }
 
-    close(socket_master);
-    socket_master = -1;
-    log_info(logger_worker, "Conexión cerrada con Master");
+    close(*socket_master);
+    log_trace(logger_worker, "Conexión cerrada con Master");
     return NULL;
 }
 
@@ -184,9 +157,7 @@ void manejar_enviar_query(t_paquete *paquete) {
         return;
     }
 
-    log_info(logger_worker,
-             "[MASTER -> WORKER] ENVIAR_QUERY: id=%d pc=%d path=%s",
-             qid, qpc, path);
+    log_info(logger_worker, "[MASTER -> WORKER] ENVIAR_QUERY: id=%d pc=%d path=%s", qid, qpc, path);
 
     if(query_actual != NULL) {
         query_local_destruir(query_actual);
@@ -202,21 +173,20 @@ void manejar_enviar_query(t_paquete *paquete) {
 
 void manejar_desalojo_query() {
     if(query_actual == NULL) {
-        log_warning(logger_worker,
-                    "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
+        log_warning(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
         return;
     }
 
-    log_info(logger_worker,
-             "[MASTER -> WORKER] Desalojando la Query %d...",
-             query_actual->id);
+    log_info(logger_worker, "[MASTER -> WORKER] Desalojando la Query %d...", query_actual->id);
 
     query_actual->desalojada = true;
 }
 
 int handshake(int fd_servidor) {
+
     t_modulo modulo = WORKER;
     t_paquete *handshake_data = crear_paquete(HANDSHAKE);
+
     if(handshake_data == NULL) {
         log_error(logger_worker, "Error al crear paquete de handshake.");
         return -1;
@@ -241,27 +211,33 @@ int handshake(int fd_servidor) {
     }
 
     destruir_paquete(handshake_data);
+
     return 0;
 }
 
-static int esperar_respuesta_storage() {
-    t_paquete *respuesta = recibir_paquete(socket_storage);
+int recibir_tamanio_pagina() {
 
-    if(respuesta == NULL) {
-        log_error(logger_worker, "Error: Desconexión o fallo al recibir respuesta de Storage.");
+    t_paquete *paquete = recibir_paquete(*socket_storage);
+
+    if(paquete == NULL) {
+        log_error(logger_worker, "Error: Desconexión o fallo al recibir tamaño de pagina de Storage.");
         return -1;
     }
 
-    int resultado = 0;
-    if(respuesta->opcode != OK) {
-        log_warning(logger_worker, "Storage respondió con error (Opcode: %d)", respuesta->opcode);
-        resultado = -1;
-    } else {
-        log_debug(logger_worker, "Storage respondió OK.");
+    switch(paquete->opcode) {
+    case HANDSHAKE:
+        extraer_int_de_buffer(paquete->buffer, &TAM_PAGINA);
+        log_trace(logger_worker, "Tamaño de página recibido del Storage: %d bytes", TAM_PAGINA);
+        break;
+
+    default:
+        log_warning(logger_worker, "Storage envió algo incorrecto: %d", paquete->opcode);
+        destruir_paquete(paquete);
+        return -1;
     }
 
-    destruir_paquete(respuesta);
-    return resultado;
+    destruir_paquete(paquete);
+    return 0;
 }
 
 void storage_create(const char *file, const char *tag) {
@@ -270,10 +246,10 @@ void storage_create(const char *file, const char *tag) {
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    esperar_respuesta_storage();
+    // esperar_respuesta_storage();
 }
 
 void storage_truncate(const char *file, const char *tag, int size) {
@@ -283,10 +259,10 @@ void storage_truncate(const char *file, const char *tag, int size) {
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_int_al_buffer(paquete->buffer, size);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    esperar_respuesta_storage();
+    // esperar_respuesta_storage();
 }
 
 void storage_tag(const char *file, const char *tag, const char *new_file, const char *new_tag) {
@@ -297,10 +273,10 @@ void storage_tag(const char *file, const char *tag, const char *new_file, const 
     cargar_string_al_buffer(paquete->buffer, (char *)new_file);
     cargar_string_al_buffer(paquete->buffer, (char *)new_tag);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    esperar_respuesta_storage();
+    // esperar_respuesta_storage();
 }
 
 void storage_commit(const char *file, const char *tag) {
@@ -309,10 +285,10 @@ void storage_commit(const char *file, const char *tag) {
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    esperar_respuesta_storage();
+    // esperar_respuesta_storage();
 }
 
 void storage_delete(const char *file, const char *tag) {
@@ -321,10 +297,10 @@ void storage_delete(const char *file, const char *tag) {
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    esperar_respuesta_storage();
+    // esperar_respuesta_storage();
 }
 
 int storage_read_block(const char *file, const char *tag, int page_number, void *dest_buffer, int block_size) {
@@ -334,10 +310,10 @@ int storage_read_block(const char *file, const char *tag, int page_number, void 
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_int_al_buffer(paquete->buffer, page_number);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    t_paquete *respuesta = recibir_paquete(socket_storage);
+    t_paquete *respuesta = recibir_paquete(*socket_storage);
     if(!respuesta)
         return -1;
 
@@ -366,10 +342,12 @@ int storage_write_block(const char *file, const char *tag, int page_number, cons
 
     cargar_string_al_buffer(paquete->buffer, (char *)src_buffer);
 
-    enviar_paquete(paquete, socket_storage);
+    enviar_paquete(paquete, *socket_storage);
     destruir_paquete(paquete);
 
-    return esperar_respuesta_storage();
+    // esperar_respuesta_storage();
+
+    return 0;
 }
 
 void master_send_read(uint32_t query_id, const char *contenido) {
@@ -378,7 +356,7 @@ void master_send_read(uint32_t query_id, const char *contenido) {
     cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)contenido);
 
-    enviar_paquete(paquete, socket_master);
+    enviar_paquete(paquete, *socket_master);
     destruir_paquete(paquete);
 }
 
@@ -387,6 +365,6 @@ void master_notify_end(uint32_t query_id) {
 
     cargar_int_al_buffer(paquete->buffer, (int)query_id);
 
-    enviar_paquete(paquete, socket_master);
+    enviar_paquete(paquete, *socket_master);
     destruir_paquete(paquete);
 }

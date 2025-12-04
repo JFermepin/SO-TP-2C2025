@@ -1,13 +1,6 @@
 #include "../include/mmu.h"
 #include "../include/conexiones.h"
 #include "../include/types.h"
-#include <limits.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include <unistd.h>
 
 // extern int storage_read_block(const char* file, const char* tag, int page_number, void* dest_buffer, int block_size);
 // extern int storage_write_block(const char* file, const char* tag, int page_number, const void* src_buffer, int block_size);
@@ -181,9 +174,11 @@ static int mmu_traer_pagina(int query_id, const char *file, const char *tag, int
 }
 
 void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algoritmo) {
+
     tam_memoria = _tam_memoria;
     tam_pagina = _tam_pagina;
     retardo_memoria = _retardo;
+
     if(_algoritmo)
         strncpy(algoritmo, _algoritmo, sizeof(algoritmo) - 1);
     else
@@ -224,8 +219,7 @@ void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algo
 
     puntero_clock = 0;
 
-    printf("[MMU] Inicializada: tam_memoria=%d, tam_pagina=%d, marcos=%d, algoritmo=%s, retardo=%dms\n",
-           tam_memoria, tam_pagina, cantidad_marcos, algoritmo, retardo_memoria);
+    printf("[MMU] Inicializada: tam_memoria=%d, tam_pagina=%d, marcos=%d, algoritmo=%s, retardo=%dms\n", tam_memoria, tam_pagina, cantidad_marcos, algoritmo, retardo_memoria);
 }
 
 void mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, char *buffer) {
