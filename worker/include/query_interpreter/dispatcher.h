@@ -4,6 +4,7 @@
 #include "../include/query_interpreter/query_local.h"
 #include "../include/types.h"
 #include <stdbool.h>
+#include "../include/gestor_worker.h"
 
 extern bool detener_ejecucion_flag;
 

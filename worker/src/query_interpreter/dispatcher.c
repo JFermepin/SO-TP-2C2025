@@ -15,14 +15,20 @@ void run_query(t_query_local *query) {
     uint32_t qid = query->id;
     char *path = query->path_archivo;
 
-    printf("## Query %d: Se recibe la Query. El path de operaciones es: %s\n",
+    log_info(logger_worker, "## Query %d: Se recibe la Query. El path de operaciones es: %s",
            qid, path);
 
     while(query->pc >= 0) {
         Instruction inst = fetch_next_instruction(path, query->pc);
 
-        printf("## Query %d: FETCH - Program Counter: %d - %s\n",
+        log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s",
                qid, query->pc, inst.raw_op);
+            
+        // Chequear si se llegó al final del archivo
+        if(inst.opcode == OP_END) {
+            log_info(logger_worker, "## Query %d: Fin del archivo de instrucciones alcanzado.", qid);
+            break;
+        }
 
         int next = execute_instruction(qid, query->pc, inst);
         query->pc = next;

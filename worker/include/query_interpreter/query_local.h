@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "../include/gestor_worker.h"
 
 typedef struct {
     uint32_t id;

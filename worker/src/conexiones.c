@@ -169,6 +169,21 @@ void manejar_enviar_query(t_paquete *paquete) {
     free(path);
 
     run_query(query_actual);
+    
+    // Después de ejecutar la query, enviar respuesta al Master
+    if(query_actual != NULL) {
+        log_trace(logger_worker, "[WORKER -> MASTER] Query %d finalizada, enviando respuesta.", qid);
+        
+        // Crear y enviar paquete de query finalizada
+        t_paquete* paquete_respuesta = crear_paquete(QUERY_FINALIZADA_OK);
+        cargar_int_al_buffer(paquete_respuesta->buffer, query_actual->id);
+        enviar_paquete(paquete_respuesta, *socket_master);
+        destruir_paquete(paquete_respuesta);
+        
+        // Limpiar query
+        query_local_destruir(query_actual);
+        query_actual = NULL;
+    }
 }
 
 void manejar_desalojo_query() {

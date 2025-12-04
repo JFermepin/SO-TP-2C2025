@@ -69,7 +69,14 @@ Instruction fetch_next_instruction(const char *script_name, int pc) {
     Instruction inst;
     memset(&inst, 0, sizeof(Instruction));
     char file_path[512];
-    snprintf(file_path, sizeof(file_path), "%s/%s", queries_path, script_name);
+    
+    // Si script_name ya es una ruta absoluta, usarla directamente
+    if(script_name[0] == '/') {
+        snprintf(file_path, sizeof(file_path), "%s", script_name);
+    } else {
+        // Si es relativa, concatenar con queries_path
+        snprintf(file_path, sizeof(file_path), "%s/%s", queries_path, script_name);
+    }
 
     FILE *f = fopen(file_path, "r");
     if(!f) {

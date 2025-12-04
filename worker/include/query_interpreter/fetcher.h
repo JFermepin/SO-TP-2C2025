@@ -2,6 +2,7 @@
 #define FETCHER_H
 
 #include "../include/types.h"
+#include "../include/gestor_worker.h"
 
 void init_fetcher(const char *path_queries);
 
