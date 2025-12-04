@@ -102,6 +102,7 @@ void crear_espacio_fisico() {
 }
 
 void crear_espacio_logico() {
+    const int query_id_internal = 0;
 
     if(mkdir(PATH_FILES, 0777) == -1) {
         log_error(logger_storage, "Error creando el espacio logico: %s", strerror(errno));
@@ -111,12 +112,12 @@ void crear_espacio_logico() {
     log_info(logger_storage, "Espacio logico del FS creado correctamente en %s", PATH_FILES);
 
     // Crear el initial_file:BASE
-    if(crear_file("initial_file", "BASE") != OK) {
+    if(crear_file(query_id_internal, "initial_file", "BASE") != OK) {
         log_error(logger_storage, "Error creando el initial_file:BASE durante el formateo del FS");
         abort();
     }
     // Truncarlo al tamaño de un bloque
-    if(truncar_file("initial_file", "BASE", BLOCK_SIZE) != OK) {
+    if(truncar_file(query_id_internal, "initial_file", "BASE", BLOCK_SIZE) != OK) {
         log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
         abort();
     }
