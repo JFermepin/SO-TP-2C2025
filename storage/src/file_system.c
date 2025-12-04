@@ -120,10 +120,6 @@ void crear_espacio_logico() {
         log_error(logger_storage, "Error truncando el initial_file:BASE durante el formateo del FS");
         abort();
     }
-
-    crear_file("initial_file", "BASE_TAG");
-    truncar_file("initial_file", "BASE_TAG", BLOCK_SIZE * 2);
-    eliminar_tag("initial_file", "BASE_TAG");
 }
 
 /*********************************************/
