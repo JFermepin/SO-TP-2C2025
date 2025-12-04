@@ -38,7 +38,6 @@ typedef enum {
     READ_BLOCK,
     // ----- STORAGE -> WORKER -----
     OK,
-    OPERACION_DESCONOCIDA,
     FILE_TAG_NOT_FOUND,
     FILE_TAG_ALREADY_EXISTS,
     NOT_ENOUGH_SPACE,
