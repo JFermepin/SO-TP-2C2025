@@ -208,7 +208,11 @@ void *atender_conexion_worker(void *socket_worker) {
 
             char dummy[BLOCK_SIZE];
             memset(dummy, 'A', BLOCK_SIZE);
-            enviar_buffer(fd_worker, dummy, BLOCK_SIZE);
+            
+            t_paquete *respuesta = crear_paquete(ENVIO_BLOQUE);
+            cargar_string_al_buffer(respuesta->buffer, dummy);
+            enviar_paquete(respuesta, fd_worker);
+            destruir_paquete(respuesta);
 
             free(file);
             free(tag);

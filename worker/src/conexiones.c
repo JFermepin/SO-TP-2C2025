@@ -21,15 +21,15 @@ int conectarse_a_storage() {
 
     recibir_tamanio_pagina();
 
-    pthread_t storage_tid;
-    if(pthread_create(&storage_tid, NULL, atender_conexion_storage, NULL) != 0) {
-        log_error(logger_worker, "Error creando el hilo para Storage.");
-        free(socket_storage);
-        return -1;
-    }
+    // pthread_t storage_tid;
+    // if(pthread_create(&storage_tid, NULL, atender_conexion_storage, NULL) != 0) {
+    //     log_error(logger_worker, "Error creando el hilo para Storage.");
+    //     free(socket_storage);
+    //     return -1;
+    // }
 
-    pthread_detach(storage_tid);
-    log_trace(logger_worker, "Hilo para el Storage creado.");
+    // pthread_detach(storage_tid);
+    // log_trace(logger_worker, "Hilo para el Storage creado.");
 
     return 0;
 }
@@ -83,6 +83,12 @@ void *atender_conexion_storage() {
 
         case OK:
             log_debug(logger_worker, "Storage respondió OK.");
+            break;
+
+        case ENVIO_BLOQUE:
+            // Este caso lo maneja storage_read_block() síncronamente
+            // Si llega aquí es porque hubo una condición de carrera
+            log_trace(logger_worker, "Se recibe ENVIO_BLOQUE");
             break;
 
         default:
@@ -255,9 +261,11 @@ int recibir_tamanio_pagina() {
     return 0;
 }
 
-void storage_create(const char *file, const char *tag) {
+void storage_create(uint32_t query_id, const char *file, const char *tag) {
+    log_debug(logger_worker, "[Query %d] Enviando CREATE_FILE a Storage: %s:%s", query_id, file, tag);
+    
     t_paquete *paquete = crear_paquete(CREATE_FILE);
-
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
@@ -267,9 +275,11 @@ void storage_create(const char *file, const char *tag) {
     // esperar_respuesta_storage();
 }
 
-void storage_truncate(const char *file, const char *tag, int size) {
+void storage_truncate(uint32_t query_id, const char *file, const char *tag, int size) {
+    log_debug(logger_worker, "[Query %d] Enviando TRUNCATE_FILE a Storage: %s:%s size=%d", query_id, file, tag, size);
+    
     t_paquete *paquete = crear_paquete(TRUNCATE_FILE);
-
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_int_al_buffer(paquete->buffer, size);
@@ -280,9 +290,11 @@ void storage_truncate(const char *file, const char *tag, int size) {
     // esperar_respuesta_storage();
 }
 
-void storage_tag(const char *file, const char *tag, const char *new_file, const char *new_tag) {
+void storage_tag(uint32_t query_id, const char *file, const char *tag, const char *new_file, const char *new_tag) {
+    log_debug(logger_worker, "[Query %d] Enviando CREATE_TAG a Storage: %s:%s -> %s:%s", query_id, file, tag, new_file, new_tag);
+    
     t_paquete *paquete = crear_paquete(CREATE_TAG);
-
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_string_al_buffer(paquete->buffer, (char *)new_file);
@@ -294,9 +306,11 @@ void storage_tag(const char *file, const char *tag, const char *new_file, const 
     // esperar_respuesta_storage();
 }
 
-void storage_commit(const char *file, const char *tag) {
+void storage_commit(uint32_t query_id, const char *file, const char *tag) {
+    log_debug(logger_worker, "[Query %d] Enviando COMMIT_TAG a Storage: %s:%s", query_id, file, tag);
+    
     t_paquete *paquete = crear_paquete(COMMIT_TAG);
-
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
@@ -306,9 +320,11 @@ void storage_commit(const char *file, const char *tag) {
     // esperar_respuesta_storage();
 }
 
-void storage_delete(const char *file, const char *tag) {
+void storage_delete(uint32_t query_id, const char *file, const char *tag) {
+    log_debug(logger_worker, "[Query %d] Enviando DELETE_TAG a Storage: %s:%s", query_id, file, tag);
+    
     t_paquete *paquete = crear_paquete(DELETE_TAG);
-
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
 
@@ -318,9 +334,10 @@ void storage_delete(const char *file, const char *tag) {
     // esperar_respuesta_storage();
 }
 
-int storage_read_block(const char *file, const char *tag, int page_number, void *dest_buffer, int block_size) {
+int storage_read_block(uint32_t query_id, const char *file, const char *tag, int page_number, void *dest_buffer, int block_size) {
     t_paquete *paquete = crear_paquete(READ_BLOCK);
 
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_int_al_buffer(paquete->buffer, page_number);
@@ -348,9 +365,10 @@ int storage_read_block(const char *file, const char *tag, int page_number, void 
     return 0;
 }
 
-int storage_write_block(const char *file, const char *tag, int page_number, const void *src_buffer, int block_size) {
+int storage_write_block(uint32_t query_id, const char *file, const char *tag, int page_number, const void *src_buffer, int block_size) {
     t_paquete *paquete = crear_paquete(WRITE_BLOCK);
 
+    cargar_int_al_buffer(paquete->buffer, (int)query_id);
     cargar_string_al_buffer(paquete->buffer, (char *)file);
     cargar_string_al_buffer(paquete->buffer, (char *)tag);
     cargar_int_al_buffer(paquete->buffer, page_number);

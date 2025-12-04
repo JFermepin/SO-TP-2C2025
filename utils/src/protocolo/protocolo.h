@@ -43,6 +43,7 @@ typedef enum {
     NOT_ENOUGH_SPACE,
     WRITING_NOT_ALLOWED,
     OFF_LIMITS,
+    ENVIO_BLOQUE,
     // ----- WORKER -> MASTER -----
     LECTURA_REALIZADA,   // Worker envía resultado de lectura
     QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente

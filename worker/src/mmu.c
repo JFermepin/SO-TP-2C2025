@@ -104,7 +104,7 @@ static void flush_victima_if_needed(int query_id, Marco *m, int marco_idx) {
 
     void *origen = (char *)memoria_interna + (marco_idx * tam_pagina);
 
-    int werr = storage_write_block(m->file, m->tag, m->numero_pagina, origen, tam_pagina);
+    int werr = storage_write_block(query_id, m->file, m->tag, m->numero_pagina, origen, tam_pagina);
     if(werr != 0) {
         printf("## MMU: ERROR al flushear marco %d (File:%s Tag:%s Pag:%d)\n",
                marco_idx, m->file, m->tag, m->numero_pagina);
@@ -121,7 +121,7 @@ static int cargar_pagina_en_marco(int query_id, int marco_index, const char *fil
     printf("Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n",
            query_id, marco_index, pagina, file, tag);
 
-    int rerr = storage_read_block(file, tag, pagina, destino, tam_pagina);
+    int rerr = storage_read_block(query_id, file, tag, pagina, destino, tam_pagina);
     if(rerr != 0) {
         memset(destino, 0, tam_pagina);
         printf("## MMU: WARNING storage_read_block falló para %s:%s pag %d (marco %d). Se carga 0s.\n",
@@ -303,7 +303,7 @@ void mmu_flush(int query_id, const char *file, const char *tag) {
            tabla_marcos[i].modificado) {
 
             void *origen = (char *)memoria_interna + (i * tam_pagina);
-            int werr = storage_write_block(file, tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
+            int werr = storage_write_block(query_id, file, tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
             if(werr == 0) {
                 tabla_marcos[i].modificado = false;
                 printf("Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n",
@@ -321,7 +321,7 @@ void mmu_flush_all(int query_id) {
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre && tabla_marcos[i].modificado) {
             void *origen = (char *)memoria_interna + (i * tam_pagina);
-            int werr = storage_write_block(tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
+            int werr = storage_write_block(query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
             if(werr == 0) {
                 printf("Query %d: - Bloque persistido %s:%s pag %d (marco %d)\n",
                        query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);

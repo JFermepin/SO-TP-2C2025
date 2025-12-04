@@ -11,11 +11,11 @@ int execute_instruction(uint32_t query_id, int pc, Instruction inst) {
 
     switch(inst.opcode) {
     case OP_CREATE:
-        storage_create(inst.file, inst.tag);
+        storage_create(query_id, inst.file, inst.tag);
         break;
 
     case OP_TRUNCATE:
-        storage_truncate(inst.file, inst.tag, atoi(inst.arg1));
+        storage_truncate(query_id, inst.file, inst.tag, atoi(inst.arg1));
         break;
 
     case OP_WRITE:
@@ -32,7 +32,7 @@ int execute_instruction(uint32_t query_id, int pc, Instruction inst) {
     }
 
     case OP_TAG:
-        storage_tag(inst.file, inst.tag, inst.new_file, inst.new_tag);
+        storage_tag(query_id, inst.file, inst.tag, inst.new_file, inst.new_tag);
         break;
 
     case OP_FLUSH:
@@ -41,12 +41,12 @@ int execute_instruction(uint32_t query_id, int pc, Instruction inst) {
 
     case OP_COMMIT:
         mmu_flush(query_id, inst.file, inst.tag);
-        storage_commit(inst.file, inst.tag);
+        storage_commit(query_id, inst.file, inst.tag);
         break;
 
     case OP_DELETE:
         mmu_flush(query_id, inst.file, inst.tag);
-        storage_delete(inst.file, inst.tag);
+        storage_delete(query_id, inst.file, inst.tag);
         break;
 
     case OP_END:
