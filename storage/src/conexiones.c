@@ -29,7 +29,7 @@ void gestionar_clientes() {
                 int id_worker;
                 extraer_int_de_buffer(handshake_data->buffer, &id_worker); // TODO: chequear error
                 Q_WORKERS++;
-                log_info(logger_storage, "Se conectó un worker. ID: %d. Cantidad de workers conectados: %d. Creando hilo para su conexion...", id_worker, Q_WORKERS);
+                log_info(logger_storage, "##Se conecta el worker %d - Cantidad de Workers: %d ", fd_worker, Q_WORKERS);
 
                 // Reservar memoria para pasar el socket al hilo
                 int *worker_socket = malloc(sizeof(int));
@@ -98,6 +98,7 @@ void *atender_conexion_worker(void *socket_worker) {
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
 
+            t_opcode resultado = crear_file(query_id, file, tag);
             log_info(logger_storage, "##%d - File Creado%s:%s", query_id, file, tag);
             // Por ahora sólo responde OK
             enviar_codigo_operacion(fd_worker, OK);
@@ -218,7 +219,7 @@ void *atender_conexion_worker(void *socket_worker) {
     }
     close(fd_worker);
     Q_WORKERS--;
-    log_info(logger_storage, "Conexión cerrada con Worker. Cantidad de workers conectados: %d", Q_WORKERS); // Aca agregar el ID del Worker
+    log_info(logger_storage, "##Se desconecta el Worker %d - Cantidad de Workers: %d", fd_worker, Q_WORKERS); // Aca agregar el ID del Worker
     return NULL;
 }
 

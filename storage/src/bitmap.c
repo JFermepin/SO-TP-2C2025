@@ -98,7 +98,7 @@ void cargar_bitmap() {
     log_info(logger_storage, "Bitmap existente cargado correctamente (%d bytes)", tam_bitmap);
 }
 
-int buscar_bloque_libre_y_ocuparlo() {
+int buscar_bloque_libre_y_ocuparlo(int query_id) {
 
     // Recorremos los bits del bitmap buscando un bloque libre (empezando desde el 1, ya que el 0 está reservado)
 
@@ -111,7 +111,7 @@ int buscar_bloque_libre_y_ocuparlo() {
             msync(bitmap->bitarray, bitmap->size, MS_SYNC);
 
             pthread_mutex_unlock(&mutex_bitmap);
-            log_info(logger_storage, "Bloque libre encontrado: %d", i);
+            log_info(logger_storage, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, i);
 
             return i;
         }
@@ -119,12 +119,16 @@ int buscar_bloque_libre_y_ocuparlo() {
 
     pthread_mutex_unlock(&mutex_bitmap);
 
-    log_info(logger_storage, "No se encontraron bloques libres");
+    log_trace(logger_storage, "No se encontraron bloques libres");
 
     return -1;
 }
 
+<<<<<<< Updated upstream
 void liberar_bloque_si_corrresponde(char *path_bloque, int bloque) {
+=======
+void liberar_bloque_si_corrresponde(int query_id, char *path_bloque_fisico, int bloque_fisico) {
+>>>>>>> Stashed changes
 
     struct stat st;
     if(stat(path_bloque, &st) == 0) {
@@ -133,7 +137,11 @@ void liberar_bloque_si_corrresponde(char *path_bloque, int bloque) {
             pthread_mutex_lock(&mutex_bitmap);
             bitarray_clean_bit(bitmap, bloque);
             pthread_mutex_unlock(&mutex_bitmap);
+<<<<<<< Updated upstream
             log_info(logger_storage, "Bloque físico %d liberado", bloque);
+=======
+            log_info(logger_storage, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, bloque_fisico);
+>>>>>>> Stashed changes
         }
     }
 }

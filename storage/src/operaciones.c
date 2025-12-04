@@ -5,7 +5,7 @@
 // Operaciones de Storage
 /*********************************************/
 
-t_opcode crear_file(char *file, char *tag) {
+t_opcode crear_file(int query_id, char *file, char *tag) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -61,7 +61,7 @@ t_opcode crear_file(char *file, char *tag) {
             abort();
         }
 
-        log_info(logger_storage, "FILE:TAG %s:%s creado correctamente", file, tag);
+        log_info(logger_storage, "##%d - File Creado %s:%s", query_id, file, tag);
 
         config_destroy(config_metadata);
         fclose(archivo_metadata);
@@ -80,7 +80,7 @@ t_opcode crear_file(char *file, char *tag) {
     }
 }
 
-t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
+t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -121,7 +121,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
     // CASO 1: TRUNCAR A UN TAMAÑO MENOR
     if(bloques_nuevos < bloques_actuales) {
-        log_info(logger_storage, "Reduciendo tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
+        log_trace(logger_storage, "Reduciendo tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
 
         for(int i = bloques_nuevos; i < bloques_actuales; i++) {
 
@@ -135,6 +135,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
             // Eliminar el hard link del bloque lógico
             unlink(path_bloque_logico);
+            log_info(logger_storage, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloque_fisico));
 
             // Chequear si nadie más referencia al bloque físico
             liberar_bloque_si_corrresponde(path_bloque_fisico, atoi(bloque_fisico));
@@ -153,7 +154,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
     // CASO 2: TRUNCAR A UN TAMAÑO MAYOR
     else if(bloques_nuevos > bloques_actuales) {
-        log_info(logger_storage, "Ampliando tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
+        log_trace(logger_storage, "Ampliando tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
 
         for(int i = bloques_actuales; i < bloques_nuevos; i++) {
 
@@ -182,7 +183,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
 
     // CASO 3: TAMAÑO IGUAL
     else {
-        log_info(logger_storage, "Truncamiento del FILE:TAG %s:%s no realizado. Tamaño ya era %d bytes.", file, tag, tamanio_actual);
+        log_trace(logger_storage, "Truncamiento del FILE:TAG %s:%s no realizado. Tamaño ya era %d bytes.", file, tag, tamanio_actual);
     }
 
     // Actualizar tamaño en metadata
@@ -190,7 +191,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
     config_set_value(config_metadata, "TAMAÑO", tamanio_texto);
     config_save(config_metadata);
 
-    log_info(logger_storage, "FILE:TAG %s:%s truncado correctamente a %d bytes", file, tag, tamanio_nuevo);
+    log_info(logger_storage, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio_nuevo);
 
     // Liberar memoria
     free(tamanio_texto);
@@ -202,7 +203,7 @@ t_opcode truncar_file(char *file, char *tag, int tamanio_nuevo) {
     return OK;
 }
 
-t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino) {
+t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_destino, char *tag_destino) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -263,6 +264,7 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
 
         // Crear hardlink: bloque lógico destino → bloque físico real
         link(path_bloque_fisico, path_bloque_logico);
+        log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file_destino, tag_destino, i, bloque_fisico);
 
         free(path_bloque_logico);
         free(path_bloque_fisico);
@@ -288,7 +290,7 @@ t_opcode tag_file(char *file_origen, char *tag_origen, char *file_destino, char 
     return OK;
 }
 
-t_opcode commit_tag(char *file, char *tag) {
+t_opcode commit_tag(int query_id, char *file, char *tag) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -308,7 +310,7 @@ t_opcode commit_tag(char *file, char *tag) {
     // Si está committeado, no hacer nada
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
-        log_info(logger_storage, "Commit del FILE:TAG %s:%s realizado. El TAG ya se encontraba en estado COMMITED", file, tag);
+        log_trace(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
         free(path_tag);
         free(path_metadata);
         config_destroy(config_metadata);
@@ -373,7 +375,7 @@ t_opcode commit_tag(char *file, char *tag) {
             // Actualizar el bloque físico en la metadata
             bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
 
-            log_info(logger_storage, "Commit FILE:TAG %s:%s : Bloque %d deduplicado. Se reasigna del bloque %s al %s", file, tag, i, bloque_fisico, bloque_preexistente);
+            log_info(logger_storage, "##%d - %s:%s Bloque Lógico %d se reasigna de %s a %s", query_id, file, tag, i, bloque_fisico, bloque_preexistente);
 
             free(path_bloque_fisico_nuevo);
 
@@ -384,7 +386,7 @@ t_opcode commit_tag(char *file, char *tag) {
 
             agregar_bloque_hash(hash, bloque_fisico_actual);
 
-            log_info(logger_storage, "Commit FILE:TAG %s:%s : Hash nuevo agregado para bloque físico %s", file, tag, bloque_fisico_actual);
+            log_trace(logger_storage, "Commit FILE:TAG %s:%s : Hash nuevo agregado para bloque físico %s", file, tag, bloque_fisico_actual);
 
             free(bloque_fisico_actual);
         }
@@ -408,12 +410,12 @@ t_opcode commit_tag(char *file, char *tag) {
     string_array_destroy(bloques_fisicos);
     config_destroy(config_metadata);
 
-    log_info(logger_storage, "FILE:TAG %s:%s committeado correctamente", file, tag);
+    log_info(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
 
     return OK;
 }
 
-t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
+t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int bloque_logico) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -447,7 +449,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
 
     if(!existe_path(path_bloque_logico)) {
-        log_info(logger_storage, "Escritura del FILE:TAG %s:%s detenido. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
+        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_metadata);
         free(path_bloque_logico);
@@ -496,7 +498,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         config_save(config_metadata);
         free(bloques_texto);
 
-        log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
+        log_trace(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
 
     } else {
 
@@ -505,7 +507,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
         if(stat(path_bloque_fisico_actual, &st) == 0) {
             if(st.st_nlink > 2) {
 
-                log_info(logger_storage, "Bloque físico %d está siendo usado por más de un bloque lógico", bloque_fisico);
+                log_trace(logger_storage, "Bloque físico %d está siendo usado por más de un bloque lógico", bloque_fisico);
 
                 // Se esta usando por mas de un bloque logico → asignar otro bloque físico libre
                 int bloque_libre = buscar_bloque_libre_y_ocuparlo();
@@ -537,13 +539,13 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
                 config_save(config_metadata);
                 free(bloques_texto);
 
-                log_info(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
+                log_trace(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
 
             } else {
 
                 path_bloque_fisico_final = strdup(path_bloque_fisico_actual);
                 free(path_bloque_fisico_actual);
-                log_info(logger_storage, "Bloque físico %d es único para el bloque lógico %d. No se reasigna.", bloque_fisico, bloque_logico);
+                log_trace(logger_storage, "Bloque físico %d es único para el bloque lógico %d. No se reasigna.", bloque_fisico, bloque_logico);
             }
         }
     }
@@ -565,7 +567,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
 
     fwrite(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
-    log_info(logger_storage, "Escritura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+    log_info(logger_storage, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
 
     // Liberar memoria
     free(path_tag);
@@ -578,7 +580,7 @@ t_opcode escribir_bloque(char *file, char *tag, void *buffer, int bloque_logico)
     return OK;
 }
 
-t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
+t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloque_logico) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -595,7 +597,7 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
     char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
 
     if(!existe_path(path_bloque_logico)) {
-        log_info(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
+        log_warning(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_bloque_logico);
         return OFF_LIMITS;
@@ -614,7 +616,7 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
     fread(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
 
-    log_info(logger_storage, "Lectura en FILE:TAG %s:%s del bloque lógico %d realizada correctamente", file, tag, bloque_logico);
+    log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
 
     // Liberar memoria
     free(path_tag);
@@ -623,7 +625,7 @@ t_opcode leer_bloque(char *file, char *tag, void *buffer, int bloque_logico) {
     return OK;
 }
 
-t_opcode eliminar_tag(char *file, char *tag) {
+t_opcode eliminar_tag(int query_id, char *file, char *tag) {
 
     sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
 
@@ -658,7 +660,7 @@ t_opcode eliminar_tag(char *file, char *tag) {
     rmdir(path_logical_blocks);
     rmdir(path_tag);
 
-    log_info(logger_storage, "FILE:TAG %s:%s eliminado correctamente", file, tag);
+    log_info(logger_storage, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
 
     free(path_tag);
     free(path_metadata);
