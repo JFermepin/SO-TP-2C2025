@@ -86,8 +86,8 @@ void *atender_conexion_storage() {
             break;
 
         case ENVIO_BLOQUE:
-            // Este caso lo maneja storage_read_block() síncronamente
-            // Si llega aquí es porque hubo una condición de carrera
+            // Es el bloque que llega cuando se pide al storage una pagina que no esta en memoria
+            
             log_trace(logger_worker, "Se recibe ENVIO_BLOQUE");
             break;
 
@@ -349,7 +349,7 @@ int storage_read_block(uint32_t query_id, const char *file, const char *tag, int
     if(!respuesta)
         return -1;
 
-    if(respuesta->opcode != OK && respuesta->opcode != LECTURA_REALIZADA) {
+    if(respuesta->opcode != OK && respuesta->opcode != ENVIO_BLOQUE) {
         log_error(logger_worker, "Error leyendo bloque. Storage Code: %d", respuesta->opcode);
         destruir_paquete(respuesta);
         return -1;
@@ -379,7 +379,7 @@ int storage_write_block(uint32_t query_id, const char *file, const char *tag, in
     destruir_paquete(paquete);
 
     // esperar_respuesta_storage();
-
+   
     return 0;
 }
 

@@ -285,7 +285,7 @@ void mmu_write(int query_id, const char *file, const char *tag, int direccion_ba
         tabla_marcos[marco].usado = true;
         tabla_marcos[marco].ultima_ref = time(NULL);
 
-        int max_print = 64;
+        int max_print = TAM_PAGINA;
         int print_len = bytes_a_escribir < max_print ? bytes_a_escribir : max_print;
         printf("Query %d: Acción: ESCRIBIR - Dirección Física: %d - Valor: %.*s\n",
                query_id, addr, print_len, (const char *)(contenido + bytes_escritos));

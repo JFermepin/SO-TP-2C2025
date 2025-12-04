@@ -225,8 +225,8 @@ void finalizar_query_en_worker(int worker_id) {
     monitor_push(&cola_exit, query_finalizada);
     // Liberar el worker (ya lo tenemos declarado arriba)
     worker->ocupado = false;
-    worker->query_actual_id = 0;
-    worker->prioridad_query_actual = 0;
+    worker->query_actual_id = -1;
+    worker->prioridad_query_actual = -1;
     
     // Señalar que hay un worker disponible
     if (strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0)

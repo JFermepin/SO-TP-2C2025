@@ -63,9 +63,16 @@ int atender_conexion_master() {
 
         switch(paquete->opcode) {
         case LECTURA_REALIZADA:
-            log_info(logger_query_control, "## Lectura realizada: File <File:Tag>, contenido: <CONTENIDO>"); // TODO
+            int query_id;
+            extraer_int_de_buffer(paquete->buffer, &query_id);
+            char *contenido = extraer_string_de_buffer(paquete->buffer);
+            log_info(logger_query_control, "## Lectura realizada: File <File:Tag>, contenido: %s", contenido);
+            free(contenido);
             break;
         case QUERY_COMPLETADA:
+            log_info(logger_query_control, "## Query Finalizada - OK");
+            seguir = 0;
+            break;
         case QUERY_ERROR:
             log_info(logger_query_control, "## Query Finalizada - <MOTIVO>"); // TODO
             seguir = 0;

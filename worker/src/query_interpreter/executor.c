@@ -7,7 +7,7 @@
 #include <string.h>
 
 int execute_instruction(uint32_t query_id, int pc, Instruction inst) {
-    printf("## Query %d: - Instrucción realizada: %s\n", query_id, inst.raw_op);
+    log_info("## Query %d: - Instrucción realizada: %s\n", query_id, inst.raw_op);
 
     switch(inst.opcode) {
     case OP_CREATE:
