@@ -54,6 +54,9 @@ int conectarse_a_storage() {
     }
 
     log_debug(logger_worker, "Hilo para el Storage creado.");
+    
+    pthread_detach(tid_storage);
+    
     return 0;
 }
 
@@ -84,8 +87,11 @@ int conectarse_a_master() {
         socket_master = -1;
         return -1;
     }
-
+    
     log_debug(logger_worker, "Hilo para el Master creado.");
+
+    pthread_join(tid_master, NULL);
+
     return 0;
 }
 
@@ -130,6 +136,7 @@ void *atender_conexion_master() {
 
         switch(paquete->opcode) {
         case ENVIAR_QUERY:
+            log_debug(logger_worker, "Opcode ENVIAR_QUERY recibido.");
             manejar_enviar_query(paquete);
             break;
 

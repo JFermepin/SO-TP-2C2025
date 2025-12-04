@@ -191,9 +191,6 @@ void ejecutar_query_en_worker(t_worker* worker, t_query* query) {
     // Mover query a cola EXEC
     monitor_push(&cola_exec, query);
     
-    log_info(logger_master, "Enviando Query %d al Worker %d (PC: %d, archivo: %s)", 
-             query->id, worker->worker_id, query->pc, query->path_archivo);
-    
     // Enviar query al worker
     enviar_query_a_worker(worker, query);
 }

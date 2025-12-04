@@ -15,7 +15,9 @@ void enviar_query_a_worker(t_worker* worker, t_query* query) {
     
     // Enviar paquete al worker
     enviar_paquete(paquete, worker->fd_worker);
-    log_info(logger_master, "## Se envia la Query %d (%d) del Worker %d", 
+    // Codigo de operacion enviado
+    log_trace(logger_master, "Paquete enviado al Worker %d,", worker->worker_id);
+    log_info(logger_master, "## Se envia la Query %d (%d) al Worker %d", 
              query->id, query->prioridad, worker-> worker_id);
     if (query->fue_desalojada) {
         log_trace(logger_master, "🔄 Query %d REANUDADA en Worker %d desde PC=%d", 

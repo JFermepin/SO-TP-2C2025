@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 int inicializar_worker() {
+    printf("Inicializando Worker...\n");
     if(inicializar_config_worker() == -1) {
         return -1;
     }
