@@ -255,7 +255,7 @@ t_worker* buscar_worker_para_desalojar(int prioridad_nueva_query) {
     return candidato;
 }
 
-// Desalojar worker (mover query de EXEC a READY)
+// FUNCION QUE NO SE USA
 void desalojar_worker(t_worker* worker) {
     // Buscar la query en EXEC
     t_query* query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
@@ -271,8 +271,8 @@ void desalojar_worker(t_worker* worker) {
     
     // Liberar worker
     worker->ocupado = false;
-    worker->query_actual_id = 0;
-    worker->prioridad_query_actual = 0;
+    worker->query_actual_id = -1;
+    worker->prioridad_query_actual = -1;
 }
 
 // Logica de AGING

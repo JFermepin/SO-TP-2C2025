@@ -51,7 +51,6 @@ void *atender_conexion_worker(void *worker_ptr) {
     }
     // Worker se desconectó - manejar query en ejecución si existe
     eliminar_worker(worker);
-    close(fd_worker);
     return NULL;
 }
 
@@ -60,6 +59,7 @@ void eliminar_worker(t_worker* worker) {
         log_error(logger_master, "Intento de desregistrar worker NULL");
         return;
     }   
+    
     // Si el worker tenía una query asignada, manejar la situación
     if (worker->ocupado) {
         uint32_t query_id = worker->query_actual_id;
