@@ -17,8 +17,13 @@ void *atender_conexion_query_control(void *query_ptr) {
     char buffer[1];
     int result = recv(fd, buffer, 1, 0);
 
-    if(result <= 0) {
-        log_warning(logger_master, "Query Control desconectado - cancelando Query %d", query->id);
+    // Verificar si ya está en EXIT (finalizó correctamente)
+    t_query* query_en_exit = buscar_query_por_id_en_cola(&cola_exit, query->id);
+    
+    if (query_en_exit != NULL) {
+        log_info(logger_master, "Query Control de Query %d desconectado tras finalización correcta", query->id);
+    } else if (result <= 0) {
+        log_warning(logger_master, "Query Control desconectado inesperadamente - cancelando Query %d", query->id);
         cancelar_query(query->id);
     }
 

@@ -79,7 +79,7 @@ int atender_conexion_master() {
             seguir = 0;
             break;
         case QUERY_ERROR:
-            log_info(logger_query_control, "## Query Finalizada - <MOTIVO>"); // TODO
+            log_info(logger_query_control, "## Query Finalizada - ERROR");
             seguir = 0;
             break;
         default:

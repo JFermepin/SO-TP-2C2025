@@ -74,7 +74,7 @@ void eliminar_worker_conectado(t_worker* worker_a_eliminar) {
     for (int i = 0; i < list_size(workers_conectados); i++) {
         t_worker* worker = (t_worker*)list_get(workers_conectados, i);
         if (worker->worker_id == worker_a_eliminar->worker_id) {
-            list_remove_and_destroy_element(workers_conectados, i, free);
+            list_remove(workers_conectados, i);
             break;
         }
     }
