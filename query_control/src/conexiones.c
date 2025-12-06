@@ -65,9 +65,14 @@ int atender_conexion_master() {
         case LECTURA_REALIZADA:
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
-            char *contenido = extraer_string_de_buffer(paquete->buffer);
-            log_info(logger_query_control, "## Lectura realizada: File <File:Tag>, contenido: %s", contenido);
-            free(contenido);
+            char *file = extraer_string_de_buffer(paquete->buffer);
+            char *tag = extraer_string_de_buffer(paquete->buffer);
+            void *data = extraer_bytes_del_buffer(paquete->buffer);
+            log_info(logger_query_control, "## Lectura realizada: File <%s:%s>, contenido: %s", file, tag, (char *)data);
+            hexdump_visual(data, 128);
+            free(data);
+            free(file);
+            free(tag);
             break;
         case QUERY_COMPLETADA:
             log_info(logger_query_control, "## Query Finalizada - OK");
