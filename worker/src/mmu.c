@@ -123,7 +123,7 @@ static int cargar_pagina_en_marco(int query_id, int marco_index, const char *fil
 
     int rerr = storage_read_block(query_id, file, tag, pagina, destino, tam_pagina);
     if(rerr != 0) {
-        memset(destino, 0, tam_pagina);
+        memset(destino, '0', tam_pagina);
         printf("## MMU: WARNING storage_read_block falló para %s:%s pag %d (marco %d). Se carga 0s.\n",
                file, tag, pagina, marco_index);
     } else {
@@ -222,9 +222,9 @@ void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algo
     printf("[MMU] Inicializada: tam_memoria=%d, tam_pagina=%d, marcos=%d, algoritmo=%s, retardo=%dms\n", tam_memoria, tam_pagina, cantidad_marcos, algoritmo, retardo_memoria);
 }
 
-void mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, char *buffer) {
+int mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, void *buffer) {
     if(!buffer || tamanio <= 0)
-        return;
+        return -1;
 
     int bytes_leidos = 0;
     while(bytes_leidos < tamanio) {
@@ -249,11 +249,12 @@ void mmu_read(int query_id, const char *file, const char *tag, int direccion_bas
         tabla_marcos[marco].usado = true;
         tabla_marcos[marco].ultima_ref = time(NULL);
 
-        printf("Query %d: Acción: LEER - Dirección Física: %d - Bytes: %d\n",
-               query_id, addr, bytes_a_leer);
+        printf("Query %d: Acción: LEER - Dirección Física: %d - Bytes: %d\n", query_id, addr, bytes_a_leer);
 
         bytes_leidos += bytes_a_leer;
     }
+
+    return bytes_leidos;
 }
 
 void mmu_write(int query_id, const char *file, const char *tag, int direccion_base, const char *contenido) {
@@ -306,11 +307,9 @@ void mmu_flush(int query_id, const char *file, const char *tag) {
             int werr = storage_write_block(query_id, file, tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
             if(werr == 0) {
                 tabla_marcos[i].modificado = false;
-                printf("Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n",
-                       query_id, file, tag, tabla_marcos[i].numero_pagina, i);
+                printf("Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n", query_id, file, tag, tabla_marcos[i].numero_pagina, i);
             } else {
-                printf("## MMU: ERROR al escribir bloque %s:%s pag %d (marco %d)\n",
-                       file, tag, tabla_marcos[i].numero_pagina, i);
+                printf("## MMU: ERROR al escribir bloque %s:%s pag %d (marco %d)\n", file, tag, tabla_marcos[i].numero_pagina, i);
             }
         }
     }

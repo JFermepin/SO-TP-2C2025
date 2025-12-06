@@ -60,7 +60,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
         // Creamos el archivo metadata.config y lo inicializamos
         FILE *archivo_metadata = fopen(path_metadata, "w");
         if(!archivo_metadata) {
-            log_error(logger_storage, "Error creando el archivo metadata.config para el tag %s del file %s: %s", tag, file, strerror(errno));
+            log_error(logger_storage, "Error creando el archivo metadata.cnfig para el tag %s del file %s: %s", tag, file, strerror(errno));
             free(path_file);
             free(path_tag);
             abort();
@@ -183,7 +183,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
 
     // CASO 2: TRUNCAR A UN TAMAÑO MAYOR
     else if(bloques_nuevos > bloques_actuales) {
-        log_info(logger_storage, "Ampliando tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
+        log_trace(logger_storage, "Ampliando tamaño del FILE:TAG %s:%s de %d a %d bytes", file, tag, tamanio_actual, tamanio_nuevo);
 
         for(int i = bloques_actuales; i < bloques_nuevos; i++) {
 
@@ -194,7 +194,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
             char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, i);
 
             link(path_bloque_fisco_0, path_bloque_logico);
-            log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0", query_id, file, tag, i);
+            // log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0", query_id, file, tag, i);
 
             // Asignar el bloque físico 0 (no committeado)
             string_array_push(&bloques_fisicos, string_itoa(0));
@@ -702,7 +702,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     free(path_tag);
     free(path_bloque_logico);
 
-    log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
+    log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d - Contenido: %s", query_id, file, tag, bloque_logico, (char *)buffer);
 
     return OK;
 }

@@ -23,11 +23,25 @@ int execute_instruction(uint32_t query_id, int pc, Instruction inst) {
         break;
 
     case OP_READ: {
-        char buffer[1024];
-        memset(buffer, 0, sizeof(buffer));
-        mmu_read(query_id, inst.file, inst.tag, atoi(inst.arg1), atoi(inst.arg2), buffer);
+        int bytes_a_leer = atoi(inst.arg2); // Obtenemos el tamaño real a leer
+
+        // Reservamos memoria suficiente para TODO lo que vamos a leer
+        // +1 por si querés agregarle un \0 para loguear (opcional pero recomendado para debug)
+        void *buffer = malloc(bytes_a_leer);
+
+        int leidos = mmu_read(query_id, inst.file, inst.tag, atoi(inst.arg1), bytes_a_leer, buffer);
+
+        // (Opcional para debug visual en consola)
+        // ((char *)buffer)[leidos] = '\0';
+        // printf("DEBUG READ: %s\n", (char*)buffer);
+
         // send read result back to master
-        master_send_read(query_id, buffer);
+        master_send_read(query_id, inst.file, inst.tag, leidos, buffer);
+
+        // ¡IMPORTANTE! Tenés un Memory Leak aquí.
+        // master_send_read copia los datos al paquete, así que ya podés liberar este buffer.
+        free(buffer);
+
         break;
     }
 

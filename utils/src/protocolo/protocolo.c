@@ -232,6 +232,47 @@ char *extraer_string_de_buffer(t_buffer *buffer) {
     return string;
 }
 
+void *extraer_bytes_del_buffer(t_buffer *buffer) {
+    if(!buffer)
+        return NULL;
+
+    uint32_t size = 0;
+
+    // Leer tamaño
+    if(buffer_read(buffer, &size, sizeof(uint32_t)) != 0)
+        return NULL;
+
+    if(size == 0)
+        return NULL; // bloque vacío (raro pero válido)
+
+    void *data = malloc(size);
+    if(!data)
+        return NULL;
+
+    // Leer bytes en bruto
+    if(buffer_read(buffer, data, size) != 0) {
+        free(data);
+        return NULL;
+    }
+
+    return data;
+}
+
+int cargar_bytes_al_buffer(t_buffer *buffer, const void *src, uint32_t size) {
+    if(!buffer || !src)
+        return -1;
+
+    // Guardar tamaño
+    if(buffer_append(buffer, &size, sizeof(uint32_t)) != 0)
+        return -1;
+
+    // Guardar bytes crudos
+    if(buffer_append(buffer, src, size) != 0)
+        return -1;
+
+    return 0;
+}
+
 int cargar_int_al_buffer(t_buffer *buffer, int value) {
     return buffer_append(buffer, &value, (uint32_t)sizeof value);
 }

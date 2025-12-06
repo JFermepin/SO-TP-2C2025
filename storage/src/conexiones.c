@@ -73,8 +73,8 @@ void gestionar_clientes() {
 }
 
 void *atender_conexion_worker(void *socket_worker) {
-    int fd_worker = *((int *)socket_worker); //
-    free(socket_worker);                     // Liberar la memoria del puntero
+    int fd_worker = *((int *)socket_worker);
+    free(socket_worker); // Liberar la memoria del puntero
 
     // Bucle principal para atender peticiones del Worker
     while(1) {
@@ -87,27 +87,11 @@ void *atender_conexion_worker(void *socket_worker) {
         t_opcode resultado = OK;
         int query_id;
         switch(paquete->opcode) {
-        // TODO
-        // case HANDSHAKE_BLOCKSIZE: {
-        //     log_info(logger_storage, "worker pidio BLOCK_SIZE");
-        //     // tomo valor de la config:
-
-        //     int block_size = config_get_int_value(config_storage, "BLOCK_SIZE");
-
-        //     t_paquete *respuesta = crear_paquete(OP_BLOCKSIZE_RESPONSE);
-        //     cargar_int_al_buffer(respuesta->buffer, block_size);
-        //     enviar_paquete(respuesta, fd_worker);
-        //     destruir_paquete(respuesta);
-        //     break;
-        // }
         case CREATE_FILE: { // Deserializo nombre de archivo
 
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
-
-            // log_info(logger_storage, "##%d - File Creado%s:%s", query_id, file, tag);
-            //  Por ahora sólo responde OK
 
             resultado = crear_file(query_id, file, tag);
             enviar_codigo_operacion(fd_worker, resultado);
@@ -123,7 +107,6 @@ void *atender_conexion_worker(void *socket_worker) {
             char *tag = extraer_string_de_buffer(paquete->buffer);
             int tamanio;
             extraer_int_de_buffer(paquete->buffer, &tamanio);
-            // log_info(logger_storage, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio);
 
             resultado = truncar_file(query_id, file, tag, tamanio);
 
@@ -141,8 +124,6 @@ void *atender_conexion_worker(void *socket_worker) {
             char *file_destino = extraer_string_de_buffer(paquete->buffer);
             char *tag_dest = extraer_string_de_buffer(paquete->buffer);
 
-            // log_info(logger_storage, "##%d - Tag creado %s:%s (copia de %s)", query_id, file, tag_dest, tag_src);
-
             resultado = tag_file(query_id, file_origen, tag_src, file_destino, tag_dest);
 
             enviar_codigo_operacion(fd_worker, resultado);
@@ -159,7 +140,6 @@ void *atender_conexion_worker(void *socket_worker) {
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
 
-            // log_info(logger_storage, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
             resultado = commit_tag(query_id, file, tag);
 
             enviar_codigo_operacion(fd_worker, resultado);
@@ -175,7 +155,6 @@ void *atender_conexion_worker(void *socket_worker) {
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
 
-            // log_info(logger_storage, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
             resultado = eliminar_tag(query_id, file, tag);
 
             enviar_codigo_operacion(fd_worker, resultado);
@@ -190,13 +169,11 @@ void *atender_conexion_worker(void *socket_worker) {
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
+
             int bloque_logico;
             extraer_int_de_buffer(paquete->buffer, &bloque_logico);
-            char *data = extraer_string_de_buffer(paquete->buffer);
 
-            // Extraer el bloque de datos binarios
-            data = paquete->buffer->stream + paquete->buffer->offset;
-            paquete->buffer->offset += BLOCK_SIZE;
+            void *data = extraer_bytes_del_buffer(paquete->buffer);
 
             resultado = escribir_bloque(query_id, file, tag, data, bloque_logico);
 
@@ -204,7 +181,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
-            // free(data); data no tiene que ser liberado manualmente
+            free(data);
             break;
         }
 
@@ -216,19 +193,17 @@ void *atender_conexion_worker(void *socket_worker) {
             int bloque_logico;
             extraer_int_de_buffer(paquete->buffer, &bloque_logico);
 
-            log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d",
-                     query_id, file, tag, bloque_logico);
+            void *data = malloc(BLOCK_SIZE);
+            resultado = leer_bloque(query_id, file, tag, data, bloque_logico);
 
-            char dummy[BLOCK_SIZE];
-            memset(dummy, 'A', BLOCK_SIZE);
-            
-            t_paquete *respuesta = crear_paquete(ENVIO_BLOQUE);
-            cargar_string_al_buffer(respuesta->buffer, dummy);
+            t_paquete *respuesta = crear_paquete(resultado);
+            cargar_bytes_al_buffer(respuesta->buffer, data, BLOCK_SIZE);
             enviar_paquete(respuesta, fd_worker);
             destruir_paquete(respuesta);
 
             free(file);
             free(tag);
+            // free(data);
             break;
         }
         default: {
@@ -244,15 +219,3 @@ void *atender_conexion_worker(void *socket_worker) {
     log_info(logger_storage, "##Se desconecta el Worker %d - Cantidad de Workers: %d", fd_worker, Q_WORKERS);
     return NULL;
 }
-
-// void responder_ok(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_OK);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }
-
-// void responder_error(int fd) {
-//     t_paquete *respuesta = crear_paquete(OP_ERROR);
-//     enviar_paquete(respuesta, fd);
-//     destruir_paquete(respuesta);
-// }

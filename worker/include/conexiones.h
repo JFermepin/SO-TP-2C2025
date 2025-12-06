@@ -22,7 +22,7 @@ void storage_delete(uint32_t query_id, const char *file, const char *tag);
 int storage_read_block(uint32_t query_id, const char *file, const char *tag, int page_number, void *dest_buffer, int block_size);
 int storage_write_block(uint32_t query_id, const char *file, const char *tag, int page_number, const void *src_buffer, int block_size);
 
-void master_send_read(uint32_t query_id, const char *contenido);
+void master_send_read(uint32_t query_id, char *, char *, int, const void *contenido);
 void master_notify_end(uint32_t query_id);
 
 #endif
