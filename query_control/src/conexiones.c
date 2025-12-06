@@ -69,7 +69,6 @@ int atender_conexion_master() {
             char *tag = extraer_string_de_buffer(paquete->buffer);
             void *data = extraer_bytes_del_buffer(paquete->buffer);
             log_info(logger_query_control, "## Lectura realizada: File <%s:%s>, contenido: %s", file, tag, (char *)data);
-            hexdump_visual(data, 128);
             free(data);
             free(file);
             free(tag);
