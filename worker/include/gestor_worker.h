@@ -9,6 +9,7 @@
 #include "../../utils/src/protocolo/protocolo.h"
 #include <commons/config.h>
 #include <commons/log.h>
+#include <commons/memory.h>
 #include <commons/string.h>
 #include <limits.h>
 #include <pthread.h>

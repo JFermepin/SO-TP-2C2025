@@ -564,10 +564,13 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, bloque_logico, bloque_libre);
 
         // Actualizar el bloque físico asignado en la metadata
+        free(bloques_fisicos[bloque_logico]);
         bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
         config_save(config_metadata);
+
         free(bloques_texto);
 
         log_trace(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
@@ -607,10 +610,13 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
                 log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, bloque_logico, bloque_libre);
 
                 // Actualizar el bloque físico asignado en la metadata
+                free(bloques_fisicos[bloque_logico]);
                 bloques_fisicos[bloque_logico] = string_itoa(bloque_libre);
+
                 char *bloques_texto = string_from_array(bloques_fisicos);
                 config_set_value(config_metadata, "BLOCKS", bloques_texto);
                 config_save(config_metadata);
+
                 free(bloques_texto);
 
                 log_trace(logger_storage, "Bloque físico %d asignado al bloque lógico %d del FILE:TAG %s:%s", bloque_libre, bloque_logico, file, tag);
@@ -702,7 +708,8 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     free(path_tag);
     free(path_bloque_logico);
 
-    log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d - Contenido: %s", query_id, file, tag, bloque_logico, (char *)buffer);
+    log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
+    log_debug(logger_storage, "##%d - Contenido leído: %s", query_id, mem_hexstring(buffer, BLOCK_SIZE));
 
     return OK;
 }
@@ -801,18 +808,19 @@ bool existe_path(char *path) {
 }
 
 char *string_from_array(char **array) {
-
     char *resultado = string_new();
     string_append(&resultado, "[");
 
-    while(!string_array_is_empty(array)) {
-        char *elemento = string_array_pop(array);
-        string_append(&resultado, elemento);
-        if(string_array_size(array) >= 1)
+    // Iteramos hasta que encontremos un NULL (fin del array de strings)
+    for(int i = 0; array[i] != NULL; i++) {
+        string_append(&resultado, array[i]);
+
+        // Si el siguiente elemento no es NULL, agregamos la coma
+        if(array[i + 1] != NULL) {
             string_append(&resultado, ",");
-        free(elemento); // Libera el elemento, por lo que al final el array queda vacío
+        }
     }
 
     string_append(&resultado, "]");
-    return resultado; // el caller debe hacer free(resultado)
+    return resultado;
 }

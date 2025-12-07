@@ -11,6 +11,7 @@
 #include <commons/config.h>
 #include <commons/crypto.h>
 #include <commons/log.h>
+#include <commons/memory.h>
 #include <commons/string.h>
 #include <dirent.h>
 #include <errno.h>

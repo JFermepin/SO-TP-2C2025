@@ -355,13 +355,18 @@ int storage_read_block(uint32_t query_id, const char *file, const char *tag, int
         return -1;
     }
 
+    void *data = extraer_bytes_del_buffer(respuesta->buffer);
+
+    // log_debug(logger_worker, "[Query %d] Bloque leído de Storage: %s:%s pag %d. Contenido: %s", query_id, file, tag, page_number, mem_hexstring(data, block_size));
+
     if(respuesta->buffer->size > 0 && respuesta->buffer->stream != NULL) {
-        memcpy(dest_buffer, respuesta->buffer->stream, block_size);
+        memcpy(dest_buffer, data, block_size);
     } else {
         memset(dest_buffer, '0', block_size);
     }
 
     destruir_paquete(respuesta);
+    free(data);
     return 0;
 }
 

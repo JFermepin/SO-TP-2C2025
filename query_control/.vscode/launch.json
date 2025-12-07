@@ -6,7 +6,11 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["utnso/prueba/prueba.c", "0"],
+      "args": [
+        "query.config",
+        "/home/utnso/2C2025/master-of-files-pruebas/FIFO_1_TEST",
+        "0"
+      ],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],
