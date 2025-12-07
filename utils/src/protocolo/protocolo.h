@@ -49,13 +49,14 @@ typedef enum {
     LECTURA_REALIZADA,   // Worker envía resultado de lectura
     QUERY_FINALIZADA_OK, // Worker finalizó query exitosamente
     QUERY_DESALOJADA,
+    QUERY_ERROR_STORAGE,
     // ----- MASTER -> WORKER -----
     ENVIAR_QUERY, // Master asigna query al worker
     DESALOJAR_QUERY,
     // ----- MASTER -> QUERY_CONTROL -----
     // LECTURA_REALIZADA,  // Master envía resultado de lectura a Query Control
-    QUERY_COMPLETADA, // Query finalizó correctamente
-    QUERY_ERROR       // Query finalizó con error
+    QUERY_COMPLETADA,   // Query finalizó correctamente
+    WORKER_DESCONECTADO // Query finalizA con error porque el Worker se deconecto
 } t_opcode;
 
 // ---------- Estructuras de datos ----------

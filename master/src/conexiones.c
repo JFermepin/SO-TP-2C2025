@@ -1,8 +1,8 @@
 #include "../include/conexiones.h"
-#include "../include/planificadores.h"
 #include "../include/atender_query.h"
 #include "../include/estructuras.h"
 #include "../include/monitores_sem.h"
+#include "../include/planificadores.h"
 
 void inicializar_conexiones_master() {
 
@@ -35,8 +35,8 @@ void gestionar_clientes() {
                 int prioridad;
                 extraer_int_de_buffer(handshake_data->buffer, &prioridad);
                 char *archivo_query = extraer_string_de_buffer(handshake_data->buffer);
-                //CREACION DE QUERY
-                t_query* nueva_query = malloc(sizeof(t_query));
+                // CREACION DE QUERY
+                t_query *nueva_query = malloc(sizeof(t_query));
                 nueva_query->id = generar_query_id();
                 nueva_query->fd_query_control = fd_cliente;
                 nueva_query->path_archivo = string_duplicate(archivo_query);
@@ -44,19 +44,19 @@ void gestionar_clientes() {
                 nueva_query->prioridad_original = prioridad;
                 nueva_query->prioridad = prioridad;
                 nueva_query->fue_desalojada = false;
-                nueva_query->tiempo_llegada_ready = NULL;    
-                nueva_query->tiempo_ultimo_aging = NULL;     
-                nueva_query->tiempo_inicio_ejecucion = NULL; 
-                nueva_query->tiempo_fin_ejecucion = NULL;    
+                nueva_query->tiempo_llegada_ready = NULL;
+                nueva_query->tiempo_ultimo_aging = NULL;
+                nueva_query->tiempo_inicio_ejecucion = NULL;
+                nueva_query->tiempo_fin_ejecucion = NULL;
                 nueva_query->worker_id = -1;
 
-                //uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
-                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nueva_query -> id, cantidad_workers_conectados());
+                // uint32_t nuevo_nivel_multiprocesamiento = aumentarNivelMultiprocesamiento();
+                log_info(logger_master, "Se conectó un Query Control para ejecutar la Query: %s con prioridad: %d,- ID asignado: %d Nivel de multiprocesamiento %d", archivo_query, prioridad, nueva_query->id, cantidad_workers_conectados());
                 free(archivo_query);
 
                 pthread_t query_control_tid;
                 // create detached thread??
-                if (pthread_create(&query_control_tid, NULL, atender_conexion_query_control, nueva_query) != 0) {
+                if(pthread_create(&query_control_tid, NULL, atender_conexion_query_control, nueva_query) != 0) {
                     log_error(logger_master, "Error creando el hilo para Query Control");
                     free(nueva_query->path_archivo);
                     free(nueva_query);
@@ -73,21 +73,19 @@ void gestionar_clientes() {
                 int id;
                 extraer_int_de_buffer(handshake_data->buffer, &id);
 
-                t_worker* nuevo_worker = malloc(sizeof(t_worker));
-                nuevo_worker -> worker_id = id;
-                nuevo_worker -> fd_worker = fd_cliente;
-                nuevo_worker -> ocupado = false;
-                nuevo_worker -> query_actual_id = -1;
-                nuevo_worker -> prioridad_query_actual = -1;
-                
+                t_worker *nuevo_worker = malloc(sizeof(t_worker));
+                nuevo_worker->worker_id = id;
+                nuevo_worker->fd_worker = fd_cliente;
+                nuevo_worker->ocupado = false;
+                nuevo_worker->query_actual_id = -1;
+                nuevo_worker->prioridad_query_actual = -1;
+
                 agregar_worker_conectado(nuevo_worker);
                 log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, cantidad_workers_conectados());
-                // Señalar que hay un worker disponible
-                sem_post(contador_workers_disponibles);
 
                 pthread_t worker_tid;
                 // create detached thread??
-                if (pthread_create(&worker_tid, NULL, atender_conexion_worker, nuevo_worker) != 0) {
+                if(pthread_create(&worker_tid, NULL, atender_conexion_worker, nuevo_worker) != 0) {
                     log_error(logger_master, "Error creando el hilo para Worker");
                     free(nuevo_worker);
                     close(fd_cliente);

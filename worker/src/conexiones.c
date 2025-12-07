@@ -21,16 +21,6 @@ int conectarse_a_storage() {
 
     recibir_tamanio_pagina();
 
-    // pthread_t storage_tid;
-    // if(pthread_create(&storage_tid, NULL, atender_conexion_storage, NULL) != 0) {
-    //     log_error(logger_worker, "Error creando el hilo para Storage.");
-    //     free(socket_storage);
-    //     return -1;
-    // }
-
-    // pthread_detach(storage_tid);
-    // log_trace(logger_worker, "Hilo para el Storage creado.");
-
     return 0;
 }
 

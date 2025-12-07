@@ -77,8 +77,12 @@ int atender_conexion_master() {
             log_info(logger_query_control, "## Query Finalizada - OK");
             seguir = 0;
             break;
-        case QUERY_ERROR:
-            log_info(logger_query_control, "## Query Finalizada - ERROR");
+        case WORKER_DESCONECTADO:
+            log_info(logger_query_control, "## Query Finalizada - Worker Desconectado");
+            seguir = 0;
+            break;
+        case QUERY_ERROR_STORAGE:
+            log_info(logger_query_control, "## Query Finalizada - Error en Storage");
             seguir = 0;
             break;
         default:

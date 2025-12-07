@@ -8,7 +8,7 @@
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
       "args": [
         "query.config",
-        "/home/utnso/2C2025/master-of-files-pruebas/FIFO_1_TEST",
+        "/home/utnso/2C2025/master-of-files-pruebas/FIFO_1",
         "0"
       ],
       "stopAtEntry": false,
