@@ -13,17 +13,6 @@ static int retardo_memoria = 0;
 static char algoritmo[32] = {0};
 static int puntero_clock = 0;
 
-// Estructura por marco (entrada de tabla de marcos)
-typedef struct {
-    bool libre;
-    char file[64];
-    char tag[32];
-    int numero_pagina;
-    bool modificado;   // dirty bit
-    bool usado;        // bit usado para CLOCK-M
-    time_t ultima_ref; // timestamp para LRU
-} Marco;
-
 static Marco *tabla_marcos = NULL;
 
 static void delay_memoria() {
@@ -98,37 +87,43 @@ static int elegir_victima_CLOCKM() {
     return 0;
 }
 
-static void flush_victima_if_needed(int query_id, Marco *m, int marco_idx) {
+t_opcode flush_victima_if_needed(int query_id, Marco *m, int marco_idx) {
     if(!m->modificado)
-        return;
+        return OK;
 
     void *origen = (char *)memoria_interna + (marco_idx * tam_pagina);
 
-    int werr = storage_write_block(query_id, m->file, m->tag, m->numero_pagina, origen, tam_pagina);
-    if(werr != 0) {
-        printf("## MMU: ERROR al flushear marco %d (File:%s Tag:%s Pag:%d)\n",
-               marco_idx, m->file, m->tag, m->numero_pagina);
+    t_opcode resultado = storage_write_block(query_id, m->file, m->tag, m->numero_pagina, origen, tam_pagina);
+
+    if(resultado != OK) {
+        printf("## ERROR al flushear marco %d (File:%s Tag:%s Pag:%d)\n", marco_idx, m->file, m->tag, m->numero_pagina);
+        return resultado;
     } else {
-        printf("## Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n",
-               query_id, m->file, m->tag, m->numero_pagina, marco_idx);
+        printf("## Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n", query_id, m->file, m->tag, m->numero_pagina, marco_idx);
     }
+
     m->modificado = false;
+    return OK;
 }
 
-static int cargar_pagina_en_marco(int query_id, int marco_index, const char *file, const char *tag, int pagina) {
+t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file, const char *tag, int pagina) {
+
     void *destino = (char *)memoria_interna + (marco_index * tam_pagina);
 
-    printf("Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n",
-           query_id, marco_index, pagina, file, tag);
+    log_info(logger_worker, "## Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n", query_id, marco_index, pagina, file, tag);
 
-    int rerr = storage_read_block(query_id, file, tag, pagina, destino, tam_pagina);
-    if(rerr != 0) {
-        memset(destino, '0', tam_pagina);
-        printf("## MMU: WARNING storage_read_block falló para %s:%s pag %d (marco %d). Se carga 0s.\n",
-               file, tag, pagina, marco_index);
+    t_paquete *respuesta = storage_read_block(query_id, file, tag, pagina, tam_pagina);
+    if(respuesta->opcode != OK) {
+        log_warning(logger_worker, "MMU: WARNING storage_read_block falló para %s:%s pag %d (marco %d). Se carga 0s.", file, tag, pagina, marco_index);
+        t_opcode codigo_error = respuesta->opcode;
+        destruir_paquete(respuesta);
+        return codigo_error;
     } else {
-        printf("Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d\n",
-               query_id, file, tag, pagina, marco_index);
+        void *data = extraer_bytes_del_buffer(respuesta->buffer);
+        memcpy(destino, data, tam_pagina);
+        log_info(logger_worker, "Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d", query_id, file, tag, pagina, marco_index);
+        free(data);
+        destruir_paquete(respuesta);
     }
 
     Marco *m = &tabla_marcos[marco_index];
@@ -142,13 +137,17 @@ static int cargar_pagina_en_marco(int query_id, int marco_index, const char *fil
     m->ultima_ref = time(NULL);
     m->libre = false;
 
-    return marco_index;
+    return OK;
 }
 
-static int mmu_traer_pagina(int query_id, const char *file, const char *tag, int pagina) {
-    int libre = buscar_marco_libre();
-    if(libre != -1) {
-        return cargar_pagina_en_marco(query_id, libre, file, tag, pagina);
+t_opcode mmu_traer_pagina(int query_id, const char *file, const char *tag, int pagina, int *marco) {
+
+    *marco = buscar_marco_libre();
+    if(*marco != -1) {
+        t_opcode resultado = cargar_pagina_en_marco(query_id, *marco, file, tag, pagina);
+        if(resultado != OK) {
+            return resultado;
+        }
     }
 
     int victima_index;
@@ -160,17 +159,23 @@ static int mmu_traer_pagina(int query_id, const char *file, const char *tag, int
 
     Marco *victima = &tabla_marcos[victima_index];
 
-    printf("## Query %d: Se reemplaza la página %s:%s/%d por la %s:%s/%d\n",
-           query_id,
-           victima->file, victima->tag, victima->numero_pagina,
-           file, tag, pagina);
+    printf("## Query %d: Se reemplaza la página %s:%s/%d por la %s:%s/%d\n", query_id, victima->file, victima->tag, victima->numero_pagina, file, tag, pagina);
 
-    printf("Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s\n",
-           query_id, victima_index, victima->file, victima->tag);
+    printf("Query %d: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s\n", query_id, victima_index, victima->file, victima->tag);
 
-    flush_victima_if_needed(query_id, victima, victima_index);
+    t_opcode resultado_flush = flush_victima_if_needed(query_id, victima, victima_index);
+    if(resultado_flush != OK) {
+        return resultado_flush;
+    }
 
-    return cargar_pagina_en_marco(query_id, victima_index, file, tag, pagina);
+    *marco = victima_index;
+
+    t_opcode resultado = cargar_pagina_en_marco(query_id, *marco, file, tag, pagina);
+    if(resultado != OK) {
+        return resultado;
+    }
+
+    return OK;
 }
 
 void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algoritmo) {
@@ -219,14 +224,14 @@ void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algo
 
     puntero_clock = 0;
 
-    printf("[MMU] Inicializada: tam_memoria=%d, tam_pagina=%d, marcos=%d, algoritmo=%s, retardo=%dms\n", tam_memoria, tam_pagina, cantidad_marcos, algoritmo, retardo_memoria);
+    log_info(logger_worker, "[MMU] Inicializada: tam_memoria=%d, tam_pagina=%d, marcos=%d, algoritmo=%s, retardo=%dms", tam_memoria, tam_pagina, cantidad_marcos, algoritmo, retardo_memoria);
 }
 
-int mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, void *buffer) {
+t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, void *buffer, int *bytes) {
     if(!buffer || tamanio <= 0)
         return -1;
-
     int bytes_leidos = 0;
+
     while(bytes_leidos < tamanio) {
         int addr = direccion_base + bytes_leidos;
         int pagina = addr / tam_pagina;
@@ -236,9 +241,12 @@ int mmu_read(int query_id, const char *file, const char *tag, int direccion_base
 
         int marco = buscar_marco_por_pagina(file, tag, pagina);
         if(marco == -1) {
-            printf("Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %d\n",
-                   query_id, file, tag, pagina);
-            marco = mmu_traer_pagina(query_id, file, tag, pagina);
+            printf("Query %d: - Memoria Miss - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+            t_opcode respuesta = mmu_traer_pagina(query_id, file, tag, pagina, &marco);
+            if(respuesta != OK) {
+                printf("Query %d: - Error al traer página - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+                return respuesta;
+            }
         }
 
         delay_memoria();
@@ -254,12 +262,14 @@ int mmu_read(int query_id, const char *file, const char *tag, int direccion_base
         bytes_leidos += bytes_a_leer;
     }
 
-    return bytes_leidos;
+    *bytes = bytes_leidos;
+    return OK;
 }
 
-void mmu_write(int query_id, const char *file, const char *tag, int direccion_base, const char *contenido) {
+t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccion_base, const char *contenido) {
+
     if(!contenido)
-        return;
+        abort();
     int len = (int)strlen(contenido);
     int bytes_escritos = 0;
 
@@ -272,9 +282,12 @@ void mmu_write(int query_id, const char *file, const char *tag, int direccion_ba
 
         int marco = buscar_marco_por_pagina(file, tag, pagina);
         if(marco == -1) {
-            printf("Query %u: Acción: ESCRIBIR - Dirección Física: %d-%d - Marco:%d - Offset:%d - Bytes:%d\n",
-                   query_id, marco, pagina, marco, offset, bytes_a_escribir);
-            marco = mmu_traer_pagina(query_id, file, tag, pagina);
+            printf("Query %u: Acción: ESCRIBIR - Dirección Física: %d-%d - Marco:%d - Offset:%d - Bytes:%d\n", query_id, marco, pagina, marco, offset, bytes_a_escribir);
+            t_opcode respuesta = mmu_traer_pagina(query_id, file, tag, pagina, &marco);
+            if(respuesta != OK) {
+                printf("Query %d: - Error al traer página para escribir - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+                return respuesta;
+            }
         }
 
         delay_memoria();
@@ -288,15 +301,16 @@ void mmu_write(int query_id, const char *file, const char *tag, int direccion_ba
 
         int max_print = TAM_PAGINA;
         int print_len = bytes_a_escribir < max_print ? bytes_a_escribir : max_print;
-        printf("Query %d: Acción: ESCRIBIR - Dirección Física: %d - Valor: %.*s\n",
-               query_id, addr, print_len, (const char *)(contenido + bytes_escritos));
+        printf("Query %d: Acción: ESCRIBIR - Dirección Física: %d - Valor: %.*s\n", query_id, addr, print_len, (const char *)(contenido + bytes_escritos));
 
         bytes_escritos += bytes_a_escribir;
     }
+
+    return OK;
 }
 
-void mmu_flush(int query_id, const char *file, const char *tag) {
-    printf("[MMU] Flush de File: %s Tag: %s\n", file, tag);
+t_opcode mmu_flush(int query_id, const char *file, const char *tag) {
+    log_trace(logger_worker, "[MMU] Flush de File: %s Tag: %s", file, tag);
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre &&
            strcmp(tabla_marcos[i].file, file) == 0 &&
@@ -304,41 +318,35 @@ void mmu_flush(int query_id, const char *file, const char *tag) {
            tabla_marcos[i].modificado) {
 
             void *origen = (char *)memoria_interna + (i * tam_pagina);
-            int werr = storage_write_block(query_id, file, tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
-            if(werr == 0) {
+            t_opcode respuesta = storage_write_block(query_id, file, tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
+            if(respuesta == OK) {
                 tabla_marcos[i].modificado = false;
-                printf("Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)\n", query_id, file, tag, tabla_marcos[i].numero_pagina, i);
+                log_trace(logger_worker, "Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)", query_id, file, tag, tabla_marcos[i].numero_pagina, i);
             } else {
-                printf("## MMU: ERROR al escribir bloque %s:%s pag %d (marco %d)\n", file, tag, tabla_marcos[i].numero_pagina, i);
+                log_error(logger_worker, "MMU: ERROR al escribir bloque %s:%s pag %d (marco %d)", file, tag, tabla_marcos[i].numero_pagina, i);
+                return respuesta;
             }
         }
     }
+
+    return OK;
 }
 
-void mmu_flush_all(int query_id) {
-    printf("[MMU] Flush global de todas las páginas modificadas\n");
+t_opcode mmu_flush_all(int query_id) {
+    log_trace(logger_worker, "Flush global de todas las páginas modificadas");
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre && tabla_marcos[i].modificado) {
             void *origen = (char *)memoria_interna + (i * tam_pagina);
-            int werr = storage_write_block(query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
-            if(werr == 0) {
-                printf("Query %d: - Bloque persistido %s:%s pag %d (marco %d)\n",
-                       query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);
+            t_opcode respuesta = storage_write_block(query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, origen, tam_pagina);
+            if(respuesta == OK) {
+                log_trace(logger_worker, "Query %d: - Bloque persistido %s:%s pag %d (marco %d)", query_id, tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);
                 tabla_marcos[i].modificado = false;
             } else {
-                printf("## MMU: ERROR persistiendo %s:%s pag %d (marco %d)\n",
-                       tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);
+                log_error(logger_worker, "ERROR persistiendo %s:%s pag %d (marco %d)", tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);
+                return respuesta;
             }
         }
     }
-}
 
-void mmu_destroy() {
-    if(memoria_interna)
-        free(memoria_interna);
-    if(tabla_marcos)
-        free(tabla_marcos);
-    memoria_interna = NULL;
-    tabla_marcos = NULL;
-    printf("[MMU] Memoria liberada\n");
+    return OK;
 }

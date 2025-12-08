@@ -29,7 +29,9 @@ void gestionar_clientes() {
 
                 int id_worker;
                 extraer_int_de_buffer(handshake_data->buffer, &id_worker); // TODO: chequear error
+
                 Q_WORKERS++;
+
                 log_info(logger_storage, "##Se conecta el Worker %d - Cantidad de Workers: %d", id_worker, Q_WORKERS);
 
                 // Envio block_size
@@ -84,8 +86,10 @@ void *atender_conexion_worker(void *socket_worker) {
             log_error(logger_storage, "Error al recibir paquete de Worker o cliente desconectado");
             break;
         }
+
         t_opcode resultado = OK;
         int query_id;
+
         switch(paquete->opcode) {
         case CREATE_FILE: { // Deserializo nombre de archivo
 
@@ -98,6 +102,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
+
             break;
         }
         case TRUNCATE_FILE: {
@@ -114,6 +119,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
+
             break;
         }
         case CREATE_TAG: {
@@ -132,6 +138,7 @@ void *atender_conexion_worker(void *socket_worker) {
             free(tag_src);
             free(file_destino);
             free(tag_dest);
+
             break;
         }
         case COMMIT_TAG: {
@@ -146,6 +153,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
+
             break;
         }
 
@@ -161,6 +169,7 @@ void *atender_conexion_worker(void *socket_worker) {
 
             free(file);
             free(tag);
+
             break;
         }
 
@@ -182,6 +191,7 @@ void *atender_conexion_worker(void *socket_worker) {
             free(file);
             free(tag);
             free(data);
+
             break;
         }
 
@@ -199,23 +209,28 @@ void *atender_conexion_worker(void *socket_worker) {
             t_paquete *respuesta = crear_paquete(resultado);
             cargar_bytes_al_buffer(respuesta->buffer, data, BLOCK_SIZE);
             enviar_paquete(respuesta, fd_worker);
-            // destruir_paquete(respuesta);
 
             free(file);
             free(tag);
-            // free(data);
+            free(data);
+
             break;
         }
         default: {
             log_warning(logger_storage, "Operación no reconocida: %d", paquete->opcode);
             enviar_codigo_operacion(fd_worker, OPERACION_DESCONOCIDA);
+
             break;
         }
         }
+
         destruir_paquete(paquete);
     }
     close(fd_worker);
+
     Q_WORKERS--;
+
     log_info(logger_storage, "##Se desconecta el Worker %d - Cantidad de Workers: %d", fd_worker, Q_WORKERS);
+
     return NULL;
 }

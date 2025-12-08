@@ -15,18 +15,16 @@ void run_query(t_query_local *query) {
     uint32_t qid = query->id;
     char *path = query->path_archivo;
 
-    log_info(logger_worker, "## Query %d: Se recibe la Query. El path de operaciones es: %s",
-           qid, path);
+    log_info(logger_worker, "## Query %d: Se recibe la Query. El path de operaciones es: %s", qid, path);
 
     while(query->pc >= 0) {
         Instruction inst = fetch_next_instruction(path, query->pc);
 
-        log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s",
-               qid, query->pc, inst.raw_op);
-            
+        log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s", qid, query->pc, inst.raw_op);
+
         // Chequear si se llegó al final del archivo
         if(inst.opcode == OP_END) {
-            log_info(logger_worker, "## Query %d: Fin del archivo de instrucciones alcanzado.", qid);
+            log_trace(logger_worker, "## Query %d: Fin del archivo de instrucciones alcanzado.", qid);
             break;
         }
 
@@ -34,12 +32,12 @@ void run_query(t_query_local *query) {
         query->pc = next;
 
         if(query->pc < 0) {
-            printf("## Query %d: Finalizada ejecución local.\n", qid);
+            log_trace(logger_worker, "## Query %d: Finalizada ejecución local.\n", qid);
             break;
         }
 
         if(query->desalojada) {
-            printf("## Query %d: Desalojada por pedido del Master\n", qid);
+            log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", qid);
             mmu_flush_all(qid);
             query->desalojada = false;
             break;

@@ -12,7 +12,7 @@ t_config *config_storage;
 
 // Variables del config
 char *PUERTO_ESCUCHA;
-bool FRESH_START;
+char *FRESH_START;
 char *PUNTO_MONTAJE;
 int RETARDO_OPERACION;
 int RETARDO_ACCESO_BLOQUE;

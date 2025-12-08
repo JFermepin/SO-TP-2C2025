@@ -33,7 +33,7 @@ extern t_config *config_storage;
 
 // Variables del config
 extern char *PUERTO_ESCUCHA;
-extern bool FRESH_START;
+extern char *FRESH_START;
 extern char *PUNTO_MONTAJE;
 extern int RETARDO_OPERACION;
 extern int RETARDO_ACCESO_BLOQUE;

@@ -147,7 +147,7 @@ void asignar_query_fifo() {
 // PRIORIDADES: Replanifica según prioridades, puede desalojar si es necesario
 void replanificar_prioridades() {
     // Si no hay queries pendientes, salir
-    if(monitor_size(&cola_ready) == 0) {
+    while(monitor_size(&cola_ready) >) {
         return;
     }
 
@@ -322,7 +322,8 @@ void aplicar_aging_a_query(t_query *query) {
     // Reducir prioridad en 1 (mínimo 0)
     if(query->prioridad > 0) {
         query->prioridad -= 1;
-
+        log_info(logger_master, "##%d Cambio de prioridad: %d - %d",
+                 query->id, query->prioridad + 1, query->prioridad);
         // Actualizar timestamp del último aging
         temporal_destroy(query->tiempo_ultimo_aging);
         query->tiempo_ultimo_aging = temporal_create();

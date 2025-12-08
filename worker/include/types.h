@@ -53,4 +53,15 @@ typedef struct {
     int cantidad_paginas;
 } PageTable;
 
+// Estructura por marco (entrada de tabla de marcos)
+typedef struct {
+    bool libre;
+    char file[64];
+    char tag[32];
+    int numero_pagina;
+    bool modificado;   // dirty bit
+    bool usado;        // bit usado para CLOCK-M
+    time_t ultima_ref; // timestamp para LRU
+} Marco;
+
 #endif

@@ -51,7 +51,7 @@ void inicializar_fs() {
 
     inicializar_paths();
 
-    if(FRESH_START) {
+    if(strcmp(FRESH_START, "TRUE") == 0) {
         log_info(logger_storage, "FRESH_START = TRUE: se inicializa FS nuevo en %s", PUNTO_MONTAJE);
         formatear_fs();
     } else {

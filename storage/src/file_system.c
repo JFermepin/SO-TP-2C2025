@@ -131,6 +131,7 @@ void comprobar_fs() {
     leer_superblock();
     cargar_bitmap();
     cargar_tabla_hash();
+    restaurar_locks_existentes();
 }
 
 void leer_superblock() {
@@ -151,4 +152,69 @@ void leer_superblock() {
 
     config_destroy(config_superblock);
     free(path_superblock);
+}
+
+void restaurar_locks_existentes() {
+
+    DIR *dir_files = opendir(PATH_FILES);
+    struct dirent *entry_file;
+
+    if(dir_files == NULL) {
+        log_error(logger_storage, "No se pudo abrir el directorio de archivos para restaurar locks: %s", PATH_FILES);
+        return;
+    }
+
+    // 1. Recorremos los directorios de "FILES"
+    while((entry_file = readdir(dir_files)) != NULL) {
+        // Ignoramos "." y ".."
+        if(strcmp(entry_file->d_name, ".") == 0 || strcmp(entry_file->d_name, "..") == 0) {
+            continue;
+        }
+
+        // Verificamos que sea un directorio (el FILE es una carpeta)
+        if(entry_file->d_type == DT_DIR) {
+            char *path_current_file = string_from_format("%s/%s", PATH_FILES, entry_file->d_name);
+            DIR *dir_tags = opendir(path_current_file);
+            struct dirent *entry_tag;
+
+            if(dir_tags == NULL) {
+                log_warning(logger_storage, "No se pudo abrir el subdirectorio: %s", path_current_file);
+                free(path_current_file);
+                continue;
+            }
+
+            // 2. Recorremos los subdirectorios de "TAGS" dentro del FILE
+            while((entry_tag = readdir(dir_tags)) != NULL) {
+                // Ignoramos "." y ".."
+                if(strcmp(entry_tag->d_name, ".") == 0 || strcmp(entry_tag->d_name, "..") == 0) {
+                    continue;
+                }
+
+                if(entry_tag->d_type == DT_DIR) {
+                    // Encontramos un TAG existente. Reconstruimos el Key FILE:TAG
+                    char *file_name = entry_file->d_name;
+                    char *tag_name = entry_tag->d_name;
+
+                    // Creamos la key para el diccionario
+                    char *file_tag_key = string_from_format("%s:%s", file_name, tag_name);
+
+                    // Inicializamos el lock
+                    pthread_rwlock_t *lock = malloc(sizeof(pthread_rwlock_t));
+                    pthread_rwlock_init(lock, NULL);
+
+                    // Guardamos en el diccionario (Thread Safe por consistencia)
+                    pthread_mutex_lock(&mutex_dict_locks_tags);
+                    dictionary_put(dict_locks_tags, file_tag_key, lock);
+                    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+                    log_trace(logger_storage, "Lock restaurado para FILE:TAG existente: %s", file_tag_key);
+
+                    free(file_tag_key);
+                }
+            }
+            closedir(dir_tags);
+            free(path_current_file);
+        }
+    }
+    closedir(dir_files);
 }
