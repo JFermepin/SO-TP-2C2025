@@ -6,7 +6,7 @@
 
 // Variables generales
 char *CONFIG_PATH;
-char *QUERY_PATH;
+char *ARCHIVO_QUERY;
 int PRIORIDAD;
 
 // Logger y config

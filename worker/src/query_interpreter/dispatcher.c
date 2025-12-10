@@ -1,46 +1,47 @@
 #include "../include/query_interpreter/dispatcher.h"
-#include "../include/mmu.h"
-#include "../include/query_interpreter/executor.h"
-#include "../include/query_interpreter/fetcher.h"
-#include "../include/query_interpreter/query_local.h"
-#include "../include/types.h"
-#include <stdio.h>
 
-// extern int master_requested_desalojo(uint32_t query_id);
-// extern void master_notify_end_compressed(uint32_t query_id);
+void *run_query() {
 
-void run_query(t_query_local *query) {
-    if(!query)
-        return;
-    uint32_t qid = query->id;
-    char *path = query->path_archivo;
+    while(!query_actual->desalojada) {
 
-    log_info(logger_worker, "## Query %d: Se recibe la Query. El path de operaciones es: %s", qid, path);
+        Instruction inst = fetch_next_instruction();
 
-    while(query->pc >= 0) {
-        Instruction inst = fetch_next_instruction(path, query->pc);
+        log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s", query_actual->id, query_actual->pc, inst.raw_op);
 
-        log_info(logger_worker, "## Query %d: FETCH - Program Counter: %d - %s", qid, query->pc, inst.raw_op);
+        t_opcode resultado = execute_instruction(inst);
 
-        // Chequear si se llegó al final del archivo
-        if(inst.opcode == OP_END) {
-            log_trace(logger_worker, "## Query %d: Fin del archivo de instrucciones alcanzado.", qid);
-            break;
-        }
+        if(resultado != OK && query_actual->finalizada) {
 
-        int next = execute_instruction(qid, query->pc, inst);
-        query->pc = next;
+            log_info(logger_worker, "## Query %d: Finalizada por error de storage", query_actual->id);
+            master_notify_end(QUERY_ERROR_STORAGE, resultado);
+            query_local_destruir(query_actual);
+            query_actual = NULL;
+            return 0;
 
-        if(query->pc < 0) {
-            log_trace(logger_worker, "## Query %d: Finalizada ejecución local.\n", qid);
-            break;
-        }
+        } else if(resultado == OK && query_actual->finalizada) {
+            log_info(logger_worker, "## Query %d: Finalizada correctamente", query_actual->id);
+            t_opcode resultado_flush = mmu_flush_all(query_actual->id);
+            if(resultado_flush != OK) {
+                log_error(logger_worker, "## Query %d: Error en flush final antes de completar la query", query_actual->id);
+                master_notify_end(QUERY_ERROR_STORAGE, resultado_flush);
+                query_local_destruir(query_actual);
+                query_actual = NULL;
+                return 0;
+            }
+            master_notify_end(QUERY_FINALIZADA_OK, OK);
+            query_local_destruir(query_actual);
+            query_actual = NULL;
+            return 0;
 
-        if(query->desalojada) {
-            log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", qid);
-            mmu_flush_all(qid);
-            query->desalojada = false;
-            break;
+        } else {
+            query_actual->pc += 1;
         }
     }
+
+    query_local_destruir(query_actual);
+    master_notify_end(QUERY_DESALOJADA, OK);
+    query_actual = NULL;
+    log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", query_actual->id);
+
+    return 0;
 }

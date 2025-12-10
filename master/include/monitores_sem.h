@@ -45,6 +45,7 @@ void inicializar_monitores();
 void inicializar_monitor();
 void monitor_push(t_monitor_cola *monitor, t_query *query);
 t_query *monitor_pop(t_monitor_cola *monitor);
+t_query *monitor_peek(t_monitor_cola *monitor);
 t_query *buscar_y_remover_query_por_id(t_monitor_cola *monitor, uint32_t query_id);
 t_query *buscar_query_por_id_en_cola(t_monitor_cola *monitor, uint32_t query_id);
 int monitor_size(t_monitor_cola *monitor);

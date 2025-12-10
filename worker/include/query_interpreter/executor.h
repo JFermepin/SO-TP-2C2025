@@ -1,10 +1,12 @@
 #ifndef EXECUTOR_H
 #define EXECUTOR_H
 
-#include "../include/query_interpreter/query_local.h"
-#include "../include/types.h"
-#include "../include/gestor_worker.h"
+#include "../conexiones.h"
+#include "../gestor_worker.h"
+#include "../mmu.h"
+#include "../types.h"
+#include "query_local.h"
 
-int execute_instruction(uint32_t query_id, int pc, Instruction inst);
+t_opcode execute_instruction(Instruction inst);
 
 #endif

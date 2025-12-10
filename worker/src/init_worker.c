@@ -1,9 +1,4 @@
 #include "../include/init_worker.h"
-#include "../include/conexiones.h"
-#include "../include/mmu.h"
-#include "../include/query_interpreter/fetcher.h"
-#include "../include/query_interpreter/query_local.h"
-#include <stdio.h>
 
 int inicializar_worker() {
 
@@ -19,7 +14,6 @@ int inicializar_worker() {
         return -1;
     }
 
-    init_fetcher(PATH_QUERIES);
     mmu_init(atoi(TAM_MEMORIA), TAM_PAGINA, atoi(RETARDO_MEMORIA), ALGORITMO_REEMPLAZO);
 
     if(conectarse_a_master() == -1) {

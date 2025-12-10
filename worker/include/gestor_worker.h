@@ -45,4 +45,17 @@ extern char *LOG_LEVEL;
 extern int *socket_storage;
 extern int *socket_master;
 
+// Estructura de la Query Local
+typedef struct {
+    uint32_t id;
+    uint32_t pc;
+    char *path_archivo;
+    bool activa;
+    bool desalojada;
+    bool finalizada;
+} t_query_local;
+
+// Query actual en ejecución
+extern t_query_local *query_actual;
+
 #endif

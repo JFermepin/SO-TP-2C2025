@@ -1,8 +1,4 @@
 #include "../include/conexiones.h"
-#include "../include/query_interpreter/dispatcher.h"
-#include "../include/query_interpreter/fetcher.h"
-#include "../include/query_interpreter/query_local.h"
-#include "../include/types.h"
 
 int conectarse_a_storage() {
 
@@ -76,11 +72,13 @@ void *atender_conexion_master() {
         switch(paquete->opcode) {
         case ENVIAR_QUERY:
             log_debug(logger_worker, "Opcode ENVIAR_QUERY recibido.");
-            manejar_enviar_query(paquete);
+            manejar_recepcion_query(paquete);
             break;
 
         case DESALOJAR_QUERY:
-            manejar_desalojo_query();
+            int query_id;
+            extraer_int_de_buffer(paquete->buffer, &query_id);
+            manejar_desalojo_query(query_id);
             break;
 
         default:
@@ -96,9 +94,7 @@ void *atender_conexion_master() {
     return NULL;
 }
 
-t_query_local *query_actual = NULL;
-
-void manejar_enviar_query(t_paquete *paquete) {
+void manejar_recepcion_query(t_paquete *paquete) {
 
     paquete->buffer->offset = 0;
 
@@ -115,50 +111,47 @@ void manejar_enviar_query(t_paquete *paquete) {
         return;
     }
 
-    char *path = extraer_string_de_buffer(paquete->buffer);
-    if(!path) {
-        log_error(logger_worker, "[ENVIAR_QUERY] Error leyendo path");
+    char *archivo_query = extraer_string_de_buffer(paquete->buffer);
+    if(!archivo_query) {
+        log_error(logger_worker, "[ENVIAR_QUERY] Error leyendo el nombre del archivo de la query");
         return;
     }
 
-    log_info(logger_worker, "[MASTER -> WORKER] ENVIAR_QUERY: id=%d pc=%d path=%s", qid, qpc, path);
-
     if(query_actual != NULL) {
-        query_local_destruir(query_actual);
-        query_actual = NULL;
+        log_error(logger_worker, "ENVIAR_QUERY recibido pero ya hay una query corriendo (ID: %d)", query_actual->id);
+        abort();
     }
 
-    query_actual = query_local_crear(qid, qpc, path);
+    query_actual = query_local_crear(qid, qpc, archivo_query);
 
-    free(path);
+    free(archivo_query);
 
-    run_query(query_actual);
+    log_info(logger_worker, "## Query %d: Se recibe la Query. El path de operaciones es: %s", qid, query_actual->path_archivo);
 
-    // Después de ejecutar la query, enviar respuesta al Master
-    if(query_actual != NULL) {
-        log_trace(logger_worker, "[WORKER -> MASTER] Query %d finalizada, enviando respuesta.", qid);
-
-        // Crear y enviar paquete de query finalizada
-        t_paquete *paquete_respuesta = crear_paquete(QUERY_FINALIZADA_OK);
-        cargar_int_al_buffer(paquete_respuesta->buffer, query_actual->id);
-        enviar_paquete(paquete_respuesta, *socket_master);
-        destruir_paquete(paquete_respuesta);
-
-        // Limpiar query
-        query_local_destruir(query_actual);
-        query_actual = NULL;
+    pthread_t query_tid;
+    if(pthread_create(&query_tid, NULL, run_query, NULL) != 0) {
+        log_error(logger_worker, "Error creando el hilo para la query recibida.");
+        abort();
     }
+
+    pthread_detach(query_tid);
+    log_trace(logger_worker, "Hilo para la query creado.");
 }
 
-void manejar_desalojo_query() {
+void manejar_desalojo_query(int query_id) {
     if(query_actual == NULL) {
-        log_warning(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
-        return;
+        log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
+        abort();
     }
 
-    log_info(logger_worker, "[MASTER -> WORKER] Desalojando la Query %d...", query_actual->id);
+    if(query_id != query_actual->id) {
+        log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido para la query %d pero la query actual es %d", query_id, query_actual->id);
+        abort();
+    }
 
     query_actual->desalojada = true;
+
+    log_trace(logger_worker, "Desalojo de query recibido correctamente");
 }
 
 int handshake(int fd_servidor) {
@@ -338,19 +331,13 @@ void master_send_read(uint32_t query_id, char *file, char *tag, int leidos, cons
     destruir_paquete(paquete);
 }
 
-void master_notify_end(uint32_t query_id, t_opcode razon) {
+void master_notify_end(t_opcode origen, t_opcode razon) {
 
-    t_paquete *paquete = NULL;
+    t_paquete *paquete = crear_paquete(origen);
 
-    if(razon != QUERY_DESALOJADA || razon != QUERY_FINALIZADA_OK) {
-        paquete = crear_paquete(QUERY_ERROR_STORAGE);
-        cargar_int_al_buffer(paquete->buffer, (int)query_id);
-        cargar_int_al_buffer(paquete->buffer, razon);
-
-    } else {
-        paquete = crear_paquete(razon);
-        cargar_int_al_buffer(paquete->buffer, (int)query_id);
-    }
+    cargar_int_al_buffer(paquete->buffer, (int)query_actual->id);
+    cargar_int_al_buffer(paquete->buffer, (int)query_actual->pc);
+    cargar_int_al_buffer(paquete->buffer, razon);
 
     enviar_paquete(paquete, *socket_master);
     destruir_paquete(paquete);

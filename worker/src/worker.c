@@ -1,7 +1,4 @@
 #include "../include/worker.h"
-#include "../include/init_worker.h"
-#include <stdio.h>
-#include <stdlib.h>
 
 int main(int argc, char *argv[]) {
 

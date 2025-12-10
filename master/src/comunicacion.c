@@ -11,8 +11,8 @@ void enviar_query_a_worker(t_worker *worker, t_query *query) {
     t_paquete *paquete = crear_paquete(ENVIAR_QUERY);
     cargar_int_al_buffer(paquete->buffer, query->id);
     cargar_int_al_buffer(paquete->buffer, query->pc);
-    cargar_string_al_buffer(paquete->buffer, query->path_archivo);
-    log_trace(logger_master, "Agregado path: %s ", query->path_archivo);
+    cargar_string_al_buffer(paquete->buffer, query->archivo_query);
+    log_trace(logger_master, "Agregado path: %s ", query->archivo_query);
 
     // Enviar paquete al worker
     enviar_paquete(paquete, worker->fd_worker);
@@ -100,8 +100,8 @@ void procesar_query_desalojada(t_worker *worker, t_paquete *paquete) {
     } else {
         // No hay queries pendientes, liberar worker
         worker->ocupado = false;
-        worker->query_actual_id = 0;
-        worker->prioridad_query_actual = 0;
+        worker->query_actual_id = -1;
+        worker->prioridad_query_actual = -1;
 
         // Señalar que hay worker disponible para otros planificadores
         if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {

@@ -26,7 +26,7 @@ int conectarse_a_master() {
         return -1;
     }
 
-    log_info(logger_query_control, "## Solicitud de ejecución de Query: %s, prioridad: %d", QUERY_PATH, PRIORIDAD);
+    log_info(logger_query_control, "## Solicitud de ejecución de Query: %s, prioridad: %d", ARCHIVO_QUERY, PRIORIDAD);
 
     // Reservar memoria para pasar el socket al hilo
     socket_master = malloc(sizeof(int));
@@ -116,7 +116,7 @@ int handshake(int fd_servidor) {
         destruir_paquete(handshake_data);
         return -1;
     }
-    if(cargar_string_al_buffer(handshake_data->buffer, QUERY_PATH) == -1) {
+    if(cargar_string_al_buffer(handshake_data->buffer, ARCHIVO_QUERY) == -1) {
         log_error(logger_query_control, "Error al cargar path en buffer");
         destruir_paquete(handshake_data);
         return -1;

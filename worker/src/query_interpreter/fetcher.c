@@ -1,16 +1,4 @@
 #include "../include/query_interpreter/fetcher.h"
-#include "../include/types.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
-static char queries_path[256];
-
-void init_fetcher(const char *path_queries) {
-    if(path_queries)
-        strncpy(queries_path, path_queries, sizeof(queries_path) - 1);
-    queries_path[sizeof(queries_path) - 1] = '\0';
-}
 
 static void split_filetag(const char *filetag, char *file, char *tag) {
     char tmp[128];
@@ -65,20 +53,12 @@ static Instruction parse_instruction(char *line) {
     return inst;
 }
 
-Instruction fetch_next_instruction(const char *script_name, int pc) {
+Instruction fetch_next_instruction() {
+
     Instruction inst;
     memset(&inst, 0, sizeof(Instruction));
-    char file_path[512];
-    
-    // Si script_name ya es una ruta absoluta, usarla directamente
-    if(script_name[0] == '/') {
-        snprintf(file_path, sizeof(file_path), "%s", script_name);
-    } else {
-        // Si es relativa, concatenar con queries_path
-        snprintf(file_path, sizeof(file_path), "%s/%s", queries_path, script_name);
-    }
 
-    FILE *f = fopen(file_path, "r");
+    FILE *f = fopen(query_actual->path_archivo, "r");
     if(!f) {
         inst.opcode = OP_END;
         return inst;
@@ -87,7 +67,7 @@ Instruction fetch_next_instruction(const char *script_name, int pc) {
     char line[512];
     int current = 0;
     while(fgets(line, sizeof(line), f)) {
-        if(current == pc) {
+        if(current == query_actual->pc) {
             line[strcspn(line, "\r\n")] = '\0';
             inst = parse_instruction(line);
             fclose(f);

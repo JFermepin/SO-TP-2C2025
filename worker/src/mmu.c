@@ -1,6 +1,4 @@
 #include "../include/mmu.h"
-#include "../include/conexiones.h"
-#include "../include/types.h"
 
 // extern int storage_read_block(const char* file, const char* tag, int page_number, void* dest_buffer, int block_size);
 // extern int storage_write_block(const char* file, const char* tag, int page_number, const void* src_buffer, int block_size);
@@ -35,6 +33,7 @@ static int buscar_marco_por_pagina(const char *file, const char *tag, int pagina
            tabla_marcos[i].numero_pagina == pagina &&
            strcmp(tabla_marcos[i].file, file) == 0 &&
            strcmp(tabla_marcos[i].tag, tag) == 0) {
+            log_trace(logger_worker, "Query %d: - Memoria HIT - File: %s - Tag: %s - Pagina: %d\n", query_actual->id, file, tag, pagina);
             return i;
         }
     }

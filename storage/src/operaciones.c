@@ -1,4 +1,5 @@
 #include "../include/operaciones.h"
+#include "../include/bitmap.h"
 #include "../include/hash.h"
 
 /*********************************************/

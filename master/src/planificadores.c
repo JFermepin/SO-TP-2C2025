@@ -147,29 +147,38 @@ void asignar_query_fifo() {
 // PRIORIDADES: Replanifica según prioridades, puede desalojar si es necesario
 void replanificar_prioridades() {
     // Si no hay queries pendientes, salir
-    while(monitor_size(&cola_ready) >) {
+    while(monitor_size(&cola_ready) == 0) {
         return;
     }
 
     // Obtener la query de mayor prioridad (primera en cola ordenada)
     monitor_ordenar_por_prioridad(&cola_ready);
-    t_query *query_ready = (t_query *)list_get(cola_ready.cola->lista_querys, 0);
+
+    // Peek: obtener la primera query sin removerla (función protegida por mutex)
+    t_query *query_ready = monitor_peek(&cola_ready);
     if(query_ready == NULL) {
         return;
     }
+
     // Buscar worker disponible
     t_worker *worker = buscar_worker_disponible();
     if(worker != NULL) {
         // Hay worker libre, asignar inmediatamente
         t_query *query = monitor_pop(&cola_ready);
-        ejecutar_query_en_worker(worker, query);
+        if(query != NULL) {
+            ejecutar_query_en_worker(worker, query);
+        }
         return;
     }
+
     // No hay workers libres, verificar si puede desalojar
     t_worker *worker_a_desalojar = buscar_worker_para_desalojar(query_ready->prioridad);
     if(worker_a_desalojar != NULL) {
+        log_trace(logger_master, "## Se desaloja la Query %d del Worker %d por mayor prioridad de Query %d",
+                  worker_a_desalojar->query_actual_id, worker_a_desalojar->worker_id, query_ready->id);
         enviar_desalojo_a_worker(worker_a_desalojar, worker_a_desalojar->query_actual_id);
-        // La query nueva se asignará cuando el worker responda con QUERY_DESALOJADA
+        // NOTA: El worker seguirá ocupado hasta que responda con QUERY_DESALOJADA
+        // En ese momento se asignará la nueva query en procesar_query_desalojada()
     } else {
         log_trace(logger_master, "No se puede desalojar. Query %d debe esperar", query_ready->id);
     }
@@ -238,14 +247,18 @@ void finalizar_query_en_worker(int worker_id) {
 // Buscar worker que se pueda desalojar (menor prioridad)
 t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
     t_worker *candidato = NULL;
-    int menor_prioridad = prioridad_nueva_query; // Solo desalojar si tiene menor prioridad
+    int peor_prioridad = -1; // Inicializar con -1 (mejor que cualquier prioridad válida)
 
     pthread_mutex_lock(&mutex_workers_conectados);
 
     for(int i = 0; i < list_size(workers_conectados); i++) {
         t_worker *worker = (t_worker *)list_get(workers_conectados, i);
-        if(worker->ocupado && worker->prioridad_query_actual > menor_prioridad) {
-            menor_prioridad = worker->prioridad_query_actual;
+        // Desalojar si el worker tiene PEOR prioridad (número mayor) que la nueva query
+        // Y si es la peor prioridad encontrada hasta ahora
+        if(worker->ocupado &&
+           worker->prioridad_query_actual > prioridad_nueva_query &&
+           worker->prioridad_query_actual > peor_prioridad) {
+            peor_prioridad = worker->prioridad_query_actual;
             candidato = worker;
         }
     }

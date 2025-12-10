@@ -1,5 +1,4 @@
 #include "../include/types.h"
-#include <string.h>
 
 OpCode decode_opcode(const char *op) {
     if(strcmp(op, "CREATE") == 0)

@@ -4,12 +4,12 @@ int main(int argc, char *argv[]) {
 
     if(argc != 4) {
         fprintf(stderr, "Error: Argumentos inválidos.\n");
-        fprintf(stderr, "Uso: %s <config_path> <query_path> <prioridad>\n", argv[0]);
+        fprintf(stderr, "Uso: %s <config_path> <archivo_query> <prioridad>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
     CONFIG_PATH = argv[1];
-    QUERY_PATH = argv[2];
+    ARCHIVO_QUERY = argv[2];
     PRIORIDAD = atoi(argv[3]);
 
     if(PRIORIDAD < 0) {

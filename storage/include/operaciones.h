@@ -1,7 +1,6 @@
 #ifndef OPERACIONES_H_
 #define OPERACIONES_H_
 
-#include "bitmap.h"
 #include "gestor_storage.h"
 
 /*********************************************/

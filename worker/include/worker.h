@@ -2,6 +2,7 @@
 #define WORKER_H_
 
 #include "gestor_worker.h"
+#include "init_worker.h"
 
 // Variables generales
 char *CONFIG_PATH;
@@ -26,5 +27,8 @@ char *LOG_LEVEL;
 // FDs
 int *socket_storage;
 int *socket_master;
+
+// Query actual en ejecución
+t_query_local *query_actual;
 
 #endif

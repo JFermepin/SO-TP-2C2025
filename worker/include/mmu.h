@@ -1,8 +1,9 @@
 #ifndef MMU_H
 #define MMU_H
 
-#include "../include/gestor_worker.h"
-#include "../include/types.h"
+#include "conexiones.h"
+#include "gestor_worker.h"
+#include "types.h"
 
 void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algoritmo);
 

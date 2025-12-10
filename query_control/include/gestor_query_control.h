@@ -17,7 +17,7 @@
 
 // Variables generales
 extern char *CONFIG_PATH;
-extern char *QUERY_PATH;
+extern char *ARCHIVO_QUERY;
 extern int PRIORIDAD;
 
 // Logger y config

@@ -1,11 +1,10 @@
 #ifndef FETCHER_H
 #define FETCHER_H
 
-#include "../include/types.h"
-#include "../include/gestor_worker.h"
+#include "../gestor_worker.h"
+#include "../types.h"
+#include "query_local.h"
 
-void init_fetcher(const char *path_queries);
-
-Instruction fetch_next_instruction(const char *script_name, int pc);
+Instruction fetch_next_instruction();
 
 #endif

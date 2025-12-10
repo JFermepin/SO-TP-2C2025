@@ -39,7 +39,7 @@ void gestionar_clientes() {
                 t_query *nueva_query = malloc(sizeof(t_query));
                 nueva_query->id = generar_query_id();
                 nueva_query->fd_query_control = fd_cliente;
-                nueva_query->path_archivo = string_duplicate(archivo_query);
+                nueva_query->archivo_query = string_duplicate(archivo_query);
                 nueva_query->pc = 0;
                 nueva_query->prioridad_original = prioridad;
                 nueva_query->prioridad = prioridad;
@@ -58,7 +58,7 @@ void gestionar_clientes() {
                 // create detached thread??
                 if(pthread_create(&query_control_tid, NULL, atender_conexion_query_control, nueva_query) != 0) {
                     log_error(logger_master, "Error creando el hilo para Query Control");
-                    free(nueva_query->path_archivo);
+                    free(nueva_query->archivo_query);
                     free(nueva_query);
                     close(fd_cliente);
                     exit(EXIT_FAILURE);
