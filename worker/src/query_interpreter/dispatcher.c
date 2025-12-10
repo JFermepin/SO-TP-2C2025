@@ -38,10 +38,22 @@ void *run_query() {
         }
     }
 
+    // Guardar datos ANTES de destruir
+    int query_id = query_actual->id;
+    int query_pc = query_actual->pc;
+    
+    // Destruir y limpiar
     query_local_destruir(query_actual);
-    master_notify_end(QUERY_DESALOJADA, OK);
     query_actual = NULL;
-    log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", query_actual->id);
 
+    // Notificar al master con datos guardados
+    t_paquete *paquete = crear_paquete(QUERY_DESALOJADA);
+    cargar_int_al_buffer(paquete->buffer, query_id);
+    cargar_int_al_buffer(paquete->buffer, query_pc);
+    enviar_paquete(paquete, *socket_master);
+    destruir_paquete(paquete);
+    
+    log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", query_id);
+    
     return 0;
 }

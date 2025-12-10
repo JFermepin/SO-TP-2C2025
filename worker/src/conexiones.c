@@ -76,8 +76,11 @@ void *atender_conexion_master() {
             break;
 
         case DESALOJAR_QUERY:
+            log_trace(logger_worker, "Opcode DESALOJAR_QUERY recibido.");
+            paquete->buffer->offset = 0;
             int query_id;
             extraer_int_de_buffer(paquete->buffer, &query_id);
+            log_trace(logger_worker, "Query ID extraído: %d", query_id);
             manejar_desalojo_query(query_id);
             break;
 

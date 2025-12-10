@@ -173,8 +173,9 @@ void replanificar_prioridades() {
 
     // No hay workers libres, verificar si puede desalojar
     t_worker *worker_a_desalojar = buscar_worker_para_desalojar(query_ready->prioridad);
+
     if(worker_a_desalojar != NULL) {
-        log_trace(logger_master, "## Se desaloja la Query %d del Worker %d por mayor prioridad de Query %d",
+        log_trace(logger_master, "Se desaloja la Query %d del Worker %d por mayor prioridad de Query %d",
                   worker_a_desalojar->query_actual_id, worker_a_desalojar->worker_id, query_ready->id);
         enviar_desalojo_a_worker(worker_a_desalojar, worker_a_desalojar->query_actual_id);
         // NOTA: El worker seguirá ocupado hasta que responda con QUERY_DESALOJADA
@@ -304,7 +305,7 @@ void aplicar_aging_a_cola_ready() {
 
     if(hubo_cambios) {
         // Reordenar cola READY después de aplicar aging
-        monitor_ordenar_por_prioridad(&cola_ready);
+        list_sort(cola_ready.cola->lista_querys, comparar_prioridad);
 
         // Señalizar al planificador de prioridades
         sem_post(contador_prioridades);
@@ -335,7 +336,7 @@ void aplicar_aging_a_query(t_query *query) {
     // Reducir prioridad en 1 (mínimo 0)
     if(query->prioridad > 0) {
         query->prioridad -= 1;
-        log_info(logger_master, "##%d Cambio de prioridad: %d - %d",
+        log_info(logger_master, "## %d Cambio de prioridad: %d - %d",
                  query->id, query->prioridad + 1, query->prioridad);
         // Actualizar timestamp del último aging
         temporal_destroy(query->tiempo_ultimo_aging);

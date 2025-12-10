@@ -136,7 +136,7 @@ t_query* monitor_pop(t_monitor_cola *monitor) {
     return query;
 }
 
-// Obtener la primera query sin removerla (peek)
+// Obtener la primera query sin removerla 
 t_query* monitor_peek(t_monitor_cola *monitor) {
     pthread_mutex_lock(monitor->mutex);
     

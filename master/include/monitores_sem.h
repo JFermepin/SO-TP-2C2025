@@ -51,6 +51,7 @@ t_query *buscar_query_por_id_en_cola(t_monitor_cola *monitor, uint32_t query_id)
 int monitor_size(t_monitor_cola *monitor);
 void monitor_destroy(t_monitor_cola *monitor);
 void monitor_ordenar_por_prioridad(t_monitor_cola *monitor);
+bool comparar_prioridad(void* query1, void* query2);
 
 // Semaforos
 void inicializar_semaforos();

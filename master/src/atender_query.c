@@ -20,9 +20,7 @@ void *atender_conexion_query_control(void *query_ptr) {
     // Verificar si ya está en EXIT (finalizó correctamente)
     t_query* query_en_exit = buscar_query_por_id_en_cola(&cola_exit, query->id);
     
-    if (query_en_exit != NULL) {
-        log_info(logger_master, "Query Control de Query %d desconectado tras finalización correcta", query->id);
-    } else if (result <= 0) {
+   if (result <= 0 && query_en_exit == NULL) {
         log_warning(logger_master, "Query Control desconectado inesperadamente - cancelando Query %d", query->id);
         cancelar_query(query->id);
     }
@@ -32,15 +30,15 @@ void *atender_conexion_query_control(void *query_ptr) {
     return NULL;
 }
 
-// Cancelar query por desconexión
+// Cancelar query por desconexión del query control
 void cancelar_query(uint32_t query_id) {
-    log_trace(logger_master, "Cancelando Query %d por desconexión", query_id);
+    log_trace(logger_master, "Cancelando Query %d por desconexión del Query Control", query_id);
 
     // Buscar en READY y cancelar
     t_query *query = buscar_y_remover_query_por_id(&cola_ready, query_id);
     if(query != NULL) {
         monitor_push(&cola_exit, query);
-        log_trace(logger_master, "Query %d cancelada desde READY", query_id);
+        log_trace(logger_master, "Query %d movida a EXIT", query_id);
         return;
     }
 
