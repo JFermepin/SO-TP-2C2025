@@ -144,7 +144,7 @@ void manejar_recepcion_query(t_paquete *paquete) {
 void manejar_desalojo_query(int query_id) {
     if(query_actual == NULL) {
         log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
-        abort();
+        return;
     }
 
     if(query_id != query_actual->id) {

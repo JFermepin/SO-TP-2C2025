@@ -58,37 +58,9 @@ void procesar_query_desalojada(t_worker *worker, t_paquete *paquete) {
                     worker->worker_id, query_id, worker->query_actual_id);
     }
 
-    // Buscar la query en EXEC para actualizar su PC
-    t_query *query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
-    // Si la query no tiene query control (se desconectó), mover a EXIT directamente
-    if(query_desalojada->fd_query_control == -1) {
-        t_worker *worker = buscar_worker_por_id(query_desalojada->worker_id);
-        if(worker != NULL) {
-            worker->ocupado = false;
-            worker->query_actual_id = 0;
-            worker->prioridad_query_actual = 0;
-
-            // Señalizar al planificador que hay worker disponible
-            if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
-                sem_post(contador_workers_disponibles);
-            } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
-                sem_post(contador_prioridades);
-            }
-        }
-        monitor_push(&cola_exit, query_desalojada);
-        log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: DESCONEXION", query_desalojada->id, worker->worker_id);
-        return;
-    }
-
-    query_desalojada->fue_desalojada = true;
-    query_desalojada->pc = pc_actual;
-    if(query_desalojada->tiempo_llegada_ready != NULL) {
-        temporal_destroy(query_desalojada->tiempo_llegada_ready);
-    }
-    query_desalojada->tiempo_llegada_ready = temporal_create();
-    // Volver a READY
-    monitor_push(&cola_ready, query_desalojada);
-    log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: PRIORIDAD", query_desalojada->id, worker->worker_id);
+    // Manejar el desalojo de la query
+    desalojar_query_en_worker(worker, pc_actual);
+    
     // Ordenar cola solo si es PRIORIDADES
     if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
         monitor_ordenar_por_prioridad(&cola_ready);

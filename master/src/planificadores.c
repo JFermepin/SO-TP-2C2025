@@ -268,24 +268,38 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
     return candidato;
 }
 
-// FUNCION QUE NO SE USA
-void desalojar_worker(t_worker *worker) {
+void desalojar_query_enworker(t_worker *worker, uint32_t pc_actual) {
     // Buscar la query en EXEC
     t_query *query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
+    // Si no esta conectado el Query Control, finalizar directamente
+    if(query_desalojada->fd_query_control == -1) {
+        t_worker *worker = buscar_worker_por_id(query_desalojada->worker_id);
+        if(worker != NULL) {
+            worker->ocupado = false;
+            worker->query_actual_id = -1;
+            worker->prioridad_query_actual = -1;
 
-    if(query_desalojada != NULL) {
-        query_desalojada->fue_desalojada = true;
-
-        // Volver a encolar en READY
-        monitor_push(&cola_ready, query_desalojada);
-        log_info(logger_master, "Query %d desalojada del Worker %d",
-                 worker->query_actual_id, worker->worker_id);
+            // Señalizar al planificador que hay worker disponible
+            if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
+                sem_post(contador_workers_disponibles);
+            } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+                sem_post(contador_prioridades);
+            }
+        }
+        monitor_push(&cola_exit, query_desalojada);
+        log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: DESCONEXION DEL QUERY CONTROL", query_desalojada->id, worker->worker_id);
+        return;
     }
 
-    // Liberar worker
-    worker->ocupado = false;
-    worker->query_actual_id = -1;
-    worker->prioridad_query_actual = -1;
+    query_desalojada->fue_desalojada = true;
+    query_desalojada->pc = pc_actual;
+    if(query_desalojada->tiempo_llegada_ready != NULL) {
+        temporal_destroy(query_desalojada->tiempo_llegada_ready);
+    }
+    query_desalojada->tiempo_llegada_ready = temporal_create();
+
+    monitor_push(&cola_ready, query_desalojada);
+    log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: PRIORIDAD", query_desalojada->id, worker->worker_id);
 }
 
 // Logica de AGING

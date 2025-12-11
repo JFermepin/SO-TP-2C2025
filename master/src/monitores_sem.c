@@ -195,9 +195,21 @@ bool comparar_prioridad(void* query1, void* query2) {
     t_query* q1 = (t_query*)query1;
     t_query* q2 = (t_query*)query2;
     
-    // Retorna true si q1 tiene mayor prioridad que q2
-    // (menor número = mayor prioridad)
-    return q1->prioridad < q2->prioridad;
+    // Primero comparar por prioridad numérica (menor número = mayor prioridad)
+    if (q1->prioridad != q2->prioridad) {
+        return q1->prioridad < q2->prioridad;
+    }
+    
+    // Si tienen igual prioridad, la que fue desalojada tiene preferencia
+    if (q1->fue_desalojada && !q2->fue_desalojada) {
+        return true;  // q1 fue desalojada, q2 no -> q1 primero
+    }
+    if (!q1->fue_desalojada && q2->fue_desalojada) {
+        return false; // q1 no fue desalojada, q2 sí -> q2 primero
+    }
+    
+    // Ambas desalojadas o ambas nuevas, mantener orden original
+    return false;
 }
 
 void monitor_ordenar_por_prioridad(t_monitor_cola *monitor) {
