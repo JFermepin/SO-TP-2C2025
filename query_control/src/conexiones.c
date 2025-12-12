@@ -64,11 +64,12 @@ int atender_conexion_master() {
         switch(paquete->opcode) {
         case LECTURA_REALIZADA:
             int query_id;
+            uint32_t data_size;
             extraer_int_de_buffer(paquete->buffer, &query_id);
             char *file = extraer_string_de_buffer(paquete->buffer);
             char *tag = extraer_string_de_buffer(paquete->buffer);
-            void *data = extraer_bytes_del_buffer(paquete->buffer);
-            log_info(logger_query_control, "## Lectura realizada: File <%s:%s>, contenido: %s", file, tag, (char *)data);
+            void *data = extraer_bytes_del_buffer(paquete->buffer, &data_size);
+            log_info(logger_query_control, "## Lectura realizada: File <%s:%s>, contenido: %.*s", file, tag, data_size, (char *)data);
             free(data);
             free(file);
             free(tag);

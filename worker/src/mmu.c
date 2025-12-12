@@ -118,7 +118,9 @@ t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file,
         destruir_paquete(respuesta);
         return codigo_error;
     } else {
-        void *data = extraer_bytes_del_buffer(respuesta->buffer);
+        uint32_t tam_buffer;
+        void *data = extraer_bytes_del_buffer(respuesta->buffer, &tam_buffer);
+        log_trace(logger_worker, "Query %d: Storage leyó %.*s", query_id, tam_buffer, (char *)data);
         memcpy(destino, data, tam_pagina);
         log_info(logger_worker, "Query %d: - Memoria Add - File: %s - Tag: %s - Pagina: %d - Marco: %d", query_id, file, tag, pagina, marco_index);
         free(data);

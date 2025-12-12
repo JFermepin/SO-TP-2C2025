@@ -232,25 +232,23 @@ char *extraer_string_de_buffer(t_buffer *buffer) {
     return string;
 }
 
-void *extraer_bytes_del_buffer(t_buffer *buffer) {
+void *extraer_bytes_del_buffer(t_buffer *buffer, uint32_t *out_size) {
     if(!buffer)
         return NULL;
 
-    uint32_t size = 0;
-
     // Leer tamaño
-    if(buffer_read(buffer, &size, sizeof(uint32_t)) != 0)
+    if(buffer_read(buffer, out_size, sizeof(uint32_t)) != 0)
         return NULL;
 
-    if(size == 0)
-        return NULL; // bloque vacío (raro pero válido)
+    if(out_size == 0)
+        return NULL;
 
-    void *data = malloc(size);
+    void *data = malloc(*out_size);
     if(!data)
         return NULL;
 
     // Leer bytes en bruto
-    if(buffer_read(buffer, data, size) != 0) {
+    if(buffer_read(buffer, data, *out_size) != 0) {
         free(data);
         return NULL;
     }

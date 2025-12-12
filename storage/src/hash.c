@@ -32,10 +32,10 @@ char *obtener_bloque_hash(char *hash) {
     if(config_has_property(tabla_hash, hash)) {
         log_trace(logger_storage, "El hash %s existe en la tabla hash.", hash);
         char *bloque = config_get_string_value(tabla_hash, hash);
-        // IMPORTANTE: Duplicamos el string ANTES de soltar el lock
-        char *bloque_copia = strdup(bloque);
+        // // IMPORTANTE: Duplicamos el string ANTES de soltar el lock
+        // char *bloque_copia = strdup(bloque);
         pthread_rwlock_unlock(&lock_tabla_hash);
-        return bloque_copia;
+        return bloque;
     } else {
         log_trace(logger_storage, "El hash %s no existe en la tabla hash.", hash);
         pthread_rwlock_unlock(&lock_tabla_hash);
@@ -58,11 +58,11 @@ void eliminar_bloque_hash(char *hash, char *bloque_fisico_a_liberar) {
 
     if(config_has_property(tabla_hash, hash)) {
         char *bloque_en_tabla = config_get_string_value(tabla_hash, hash);
-        
+
         // SOLO eliminamos si el bloque en la tabla es el mismo que estamos liberando.
-        // Si la tabla apunta a "block0101" y nosotros estamos borrando "block0105", 
+        // Si la tabla apunta a "block0101" y nosotros estamos borrando "block0105",
         // SIGNIFICA QUE EL HASH SIGUE SIENDO VÁLIDO EN OTRO LADO (deduplicado).
-        if (strcmp(bloque_en_tabla, bloque_fisico_a_liberar) == 0) {
+        if(strcmp(bloque_en_tabla, bloque_fisico_a_liberar) == 0) {
             config_remove_key(tabla_hash, hash);
             config_save(tabla_hash);
             log_trace(logger_storage, "El hash %s (asociado a %s) eliminado de la tabla hash.", hash, bloque_fisico_a_liberar);

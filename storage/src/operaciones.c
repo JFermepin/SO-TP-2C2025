@@ -711,7 +711,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     free(path_bloque_logico);
 
     log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
-    log_debug(logger_storage, "##%d - Contenido leído: %s", query_id, mem_hexstring(buffer, BLOCK_SIZE));
+    log_debug(logger_storage, "##%d - Contenido leído: %.*s", query_id, BLOCK_SIZE, (char *)buffer);
 
     return OK;
 }

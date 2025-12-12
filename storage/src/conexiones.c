@@ -182,7 +182,8 @@ void *atender_conexion_worker(void *socket_worker) {
             int bloque_logico;
             extraer_int_de_buffer(paquete->buffer, &bloque_logico);
 
-            void *data = extraer_bytes_del_buffer(paquete->buffer);
+            uint32_t data_size;
+            void *data = extraer_bytes_del_buffer(paquete->buffer, &data_size);
 
             resultado = escribir_bloque(query_id, file, tag, data, bloque_logico);
 

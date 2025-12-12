@@ -83,7 +83,7 @@ char *extraer_string_de_buffer(t_buffer *buffer);
 int cargar_int_al_buffer(t_buffer *buffer, int value);
 int extraer_int_de_buffer(t_buffer *buffer, int *out_value);
 int cargar_bytes_al_buffer(t_buffer *buffer, const void *src, uint32_t size);
-void *extraer_bytes_del_buffer(t_buffer *buffer);
+void *extraer_bytes_del_buffer(t_buffer *buffer, uint32_t *out_size);
 
 void enviar_codigo_operacion(int socket, t_opcode codigo);
 void enviar_buffer(int socket, void *data, int size);
