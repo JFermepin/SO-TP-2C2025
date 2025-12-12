@@ -22,7 +22,7 @@ void enviar_query_a_worker(t_worker *worker, t_query *query) {
     log_info(logger_master, "## Se envia la Query %d (%d) al Worker %d",
              query->id, query->prioridad, worker->worker_id);
     if(query->fue_desalojada) {
-        log_trace(logger_master, "🔄 Query %d REANUDADA en Worker %d desde PC=%d",
+        log_trace(logger_master, "Query %d REANUDADA en Worker %d desde PC=%d",
                   query->id, worker->worker_id, query->pc);
     }
     // Limpiar memoria
@@ -129,13 +129,12 @@ void notificar_query_finalizada_ok(uint32_t query_id) {
 }
 
 // Notificar que la query terminó con error al Query Control
-void notificar_query_finalizada_error_storage(uint32_t query_id) {
+void notificar_query_finalizada_error_storage(uint32_t query_id, t_paquete *paquete_error) {
     t_query *query = buscar_query_por_id_en_cola(&cola_exit, query_id);
     if(query == NULL)
         return;
 
-    t_paquete *paquete = crear_paquete(QUERY_ERROR_STORAGE);
-    enviar_paquete(paquete, query->fd_query_control);
+    enviar_paquete(paquete_error, query->fd_query_control);
     log_trace(logger_master, "Query Control notificado: Query %d finalizada con ERROR en Storage", query_id);
 
     if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {

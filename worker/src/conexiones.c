@@ -339,7 +339,6 @@ void master_notify_end(t_opcode origen, t_opcode razon) {
     t_paquete *paquete = crear_paquete(origen);
 
     cargar_int_al_buffer(paquete->buffer, (int)query_actual->id);
-    cargar_int_al_buffer(paquete->buffer, (int)query_actual->pc);
     cargar_int_al_buffer(paquete->buffer, razon);
 
     enviar_paquete(paquete, *socket_master);

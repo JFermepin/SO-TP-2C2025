@@ -290,7 +290,7 @@ void desalojar_query_en_worker(t_worker *worker, uint32_t pc_actual) {
             }
         }
         monitor_push(&cola_exit, query_desalojada);
-        log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: DESCONEXION DEL QUERY CONTROL", query_desalojada->id, worker->worker_id);
+        log_info(logger_master, "## Se desaloja la Query %d (%d) del Worker %d - Motivo: DESCONEXION DEL QUERY CONTROL", query_desalojada->id, query_desalojada->prioridad, worker->worker_id);
         return;
     }
 
@@ -302,7 +302,7 @@ void desalojar_query_en_worker(t_worker *worker, uint32_t pc_actual) {
     query_desalojada->tiempo_llegada_ready = temporal_create();
 
     monitor_push(&cola_ready, query_desalojada);
-    log_info(logger_master, "## Se desaloja la Query %d del Worker %d - Motivo: PRIORIDAD", query_desalojada->id, worker->worker_id);
+    log_info(logger_master, "## Se desaloja la Query %d (%d) del Worker %d - Motivo: PRIORIDAD", query_desalojada->id, query_desalojada->prioridad, worker->worker_id);
 }
 
 // Logica de AGING

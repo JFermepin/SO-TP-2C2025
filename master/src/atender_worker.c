@@ -42,8 +42,8 @@ void *atender_conexion_worker(void *worker_ptr) {
             finalizar_query_en_worker(worker->worker_id);
             int query_id_error;
             extraer_int_de_buffer(paquete->buffer, &query_id_error);
-            log_error(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker->worker_id);
-            notificar_query_finalizada_error_storage(query_id_error);
+            log_error(logger_master, "## Se termino la Query %d en el Worker %d", query_id_error, worker->worker_id);
+            notificar_query_finalizada_error_storage(query_id_error, paquete);
             break;
         case QUERY_DESALOJADA:
             procesar_query_desalojada(worker, paquete);

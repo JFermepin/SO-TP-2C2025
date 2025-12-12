@@ -83,7 +83,31 @@ int atender_conexion_master() {
             seguir = 0;
             break;
         case QUERY_ERROR_STORAGE:
-            log_info(logger_query_control, "## Query Finalizada - Error en Storage");
+            int query_id_error;
+            extraer_int_de_buffer(paquete->buffer, &query_id_error);
+            t_opcode error_code;
+            extraer_int_de_buffer(paquete->buffer, (int *)&error_code);
+            
+            switch(error_code) {
+                case FILE_TAG_NOT_FOUND:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: File/ Tag no existe");
+                    break;
+                case FILE_TAG_ALREADY_EXISTS:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: File / Tag ya existe");
+                    break;
+                case NOT_ENOUGH_SPACE:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: No hay espacio suficiente");
+                    break;
+                case WRITING_NOT_ALLOWED:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: Escritura no permitida");
+                    break;
+                case OFF_LIMITS:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: Lectura o escritura fuera de límites");
+                    break;
+                default:
+                    log_info(logger_query_control, "## Query Finalizada - Error en Storage: Código desconocido ");
+                    break;
+            }
             seguir = 0;
             break;
         default:
