@@ -29,11 +29,15 @@ int inicializar_logger_query_control() {
         return -1;
     }
 
-    logger_query_control = log_create("query_control.log", "QUERY_CONTROL_LOG", 1, log_level);
+    char* log_name = string_from_format("query_control_%s.log", ARCHIVO_QUERY);
+
+    logger_query_control = log_create(log_name, "QUERY_CONTROL_LOG", 1, log_level);
     if(logger_query_control == NULL) {
         fprintf(stderr, "Error en la creacion del logger.\n");
         return -1;
     }
+
+    free(log_name);
 
     return 0;
 }

@@ -6,6 +6,7 @@ t_query_local *query_local_crear(uint32_t id, uint32_t pc, const char *archivo_q
     q->pc = pc;
     q->activa = true;
     q->desalojada = false;
+    q->finalizada = false;
     q->path_archivo = string_from_format("%s/%s", PATH_QUERIES, archivo_query);
 
     return q;

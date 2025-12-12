@@ -79,6 +79,7 @@ void gestionar_clientes() {
                 nuevo_worker->ocupado = false;
                 nuevo_worker->query_actual_id = -1;
                 nuevo_worker->prioridad_query_actual = -1;
+                nuevo_worker->desalojo_pendiente = false;
 
                 agregar_worker_conectado(nuevo_worker);
                 log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, cantidad_workers_conectados());

@@ -33,11 +33,15 @@ int inicializar_logger_worker() {
         return -1;
     }
 
-    logger_worker = log_create("worker.log", "WORKER_LOG", 1, log_level);
+    char* log_name = string_from_format("worker_%d.log", WORKER_ID);
+
+    logger_worker = log_create(log_name, "WORKER_LOG", 1, log_level);
     if(logger_worker == NULL) {
         fprintf(stderr, "Error en la creacion del logger.\n");
         return -1;
     }
+
+    free(log_name);
 
     return 0;
 }

@@ -2,6 +2,7 @@
 #include "../include/monitores_sem.h"
 #include "../include/planificadores.h"
 
+
 // WORKER
 void enviar_query_a_worker(t_worker *worker, t_query *query) {
     log_trace(logger_master, "Construyendo paquete para enviar Query %d al Worker %d",
@@ -37,11 +38,14 @@ void enviar_desalojo_a_worker(t_worker *worker, uint32_t query_id) {
     cargar_int_al_buffer(paquete->buffer, query_id);
     enviar_paquete(paquete, worker->fd_worker);
     destruir_paquete(paquete);
+    
+    worker->desalojo_pendiente = true;
     log_trace(logger_master, "Solicitud de desalojo enviada al Worker %d", worker->worker_id);
 }
 
 // Procesar query desalojada desde worker
 void procesar_query_desalojada(t_worker *worker, t_paquete *paquete) {
+    worker->desalojo_pendiente = false;
     // Extraer query_id y PC del paquete
     uint32_t query_id;
     uint32_t pc_actual;

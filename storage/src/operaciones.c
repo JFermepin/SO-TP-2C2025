@@ -430,9 +430,10 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
             log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloque_preexistente + strlen("block")));
 
             // Actualizar el bloque físico en la metadata
+            free(bloques_fisicos[i]);
             bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
 
-            log_info(logger_storage, "##%d - %s:%s Bloque Lógico %d se reasigna de %s a %s", query_id, file, tag, i, bloque_fisico, bloque_preexistente);
+            log_info(logger_storage, "##%d - %s:%s Bloque Lógico %d se reasigna de %s a %d", query_id, file, tag, i, bloque_fisico, atoi(bloque_preexistente + strlen("block")));
 
             free(path_bloque_fisico_nuevo);
 

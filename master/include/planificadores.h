@@ -29,7 +29,7 @@ void enviar_query_a_worker(t_worker* worker, t_query* query);
 void encolar_query_prioridades(t_query* query);
 void replanificar_prioridades();
 t_worker* buscar_worker_para_desalojar(int prioridad_nueva_query);
-void desalojar_query_enworker(t_worker* worker, uint32_t pc_actual);
+void desalojar_query_en_worker(t_worker* worker, uint32_t pc_actual);
 
 // Funciones de aging
 void* hilo_aging(void* arg);

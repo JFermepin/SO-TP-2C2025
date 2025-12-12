@@ -28,6 +28,7 @@ typedef struct {
     bool ocupado;
     uint32_t query_actual_id;   // ID de query ejecutando
     int prioridad_query_actual; // Para comparar en desalojo
+    bool desalojo_pendiente;
 } t_worker;
 
 #endif

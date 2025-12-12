@@ -7,6 +7,6 @@ void crear_tabla_hash();
 void cargar_tabla_hash();
 char *obtener_bloque_hash(char *);
 void agregar_bloque_hash(char *, char *);
-void eliminar_bloque_hash(char *);
+void eliminar_bloque_hash(char *, char *);
 
 #endif

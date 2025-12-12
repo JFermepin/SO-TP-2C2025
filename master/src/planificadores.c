@@ -1,6 +1,7 @@
 #include "../include/planificadores.h"
 #include "../include/comunicacion.h"
 #include "../include/monitores_sem.h"
+#include "../include/estructuras.h"
 
 // tipo_planificacion planificacion_actual = NULL;
 uint32_t contador_query = 0;
@@ -237,6 +238,7 @@ void finalizar_query_en_worker(int worker_id) {
     worker->ocupado = false;
     worker->query_actual_id = -1;
     worker->prioridad_query_actual = -1;
+    worker->desalojo_pendiente = false;
 
     // Señalar que hay un worker disponible
     if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0)
@@ -257,6 +259,7 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
         // Desalojar si el worker tiene PEOR prioridad (número mayor) que la nueva query
         // Y si es la peor prioridad encontrada hasta ahora
         if(worker->ocupado &&
+           !worker->desalojo_pendiente &&
            worker->prioridad_query_actual > prioridad_nueva_query &&
            worker->prioridad_query_actual > peor_prioridad) {
             peor_prioridad = worker->prioridad_query_actual;
@@ -268,7 +271,7 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
     return candidato;
 }
 
-void desalojar_query_enworker(t_worker *worker, uint32_t pc_actual) {
+void desalojar_query_en_worker(t_worker *worker, uint32_t pc_actual) {
     // Buscar la query en EXEC
     t_query *query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
     // Si no esta conectado el Query Control, finalizar directamente

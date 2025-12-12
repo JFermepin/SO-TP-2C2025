@@ -153,7 +153,11 @@ void liberar_bloque_si_corrresponde(int query_id, char *path_bloque_fisico, int 
 
             free(buffer);
 
-            eliminar_bloque_hash(hash); // Eliminar hash en caso de que exista en la tabla
+            char *nombre_bloque_fisico = string_from_format("block%04d", bloque_fisico);
+            eliminar_bloque_hash(hash, nombre_bloque_fisico); // Eliminar hash en caso de que exista en la tabla
+
+            free(nombre_bloque_fisico);
+            free(hash);
 
             pthread_mutex_unlock(&mutex_bitmap);
             log_info(logger_storage, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, bloque_fisico);
