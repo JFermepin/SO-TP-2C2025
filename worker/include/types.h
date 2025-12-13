@@ -59,9 +59,9 @@ typedef struct {
     char file[64];
     char tag[32];
     int numero_pagina;
-    bool modificado;   // dirty bit
-    bool usado;        // bit usado para CLOCK-M
-    time_t ultima_ref; // timestamp para LRU
+    bool modificado;        // dirty bit
+    bool usado;             // bit usado para CLOCK-M
+    t_temporal *ultima_ref; // timestamp para LRU
 } Marco;
 
 #endif

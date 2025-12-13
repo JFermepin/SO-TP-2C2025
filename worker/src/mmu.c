@@ -42,21 +42,20 @@ static int buscar_marco_por_pagina(const char *file, const char *tag, int pagina
 
 static int elegir_victima_LRU() {
     int victima = -1;
-    time_t oldest = LONG_MAX;
+    int64_t oldest = -1;
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre) {
-            if(tabla_marcos[i].ultima_ref <= 0) {
-                victima = i;
-                break;
-            }
-            if(tabla_marcos[i].ultima_ref < oldest) {
-                oldest = tabla_marcos[i].ultima_ref;
+            if(temporal_gettime(tabla_marcos[i].ultima_ref) > oldest) {
+                oldest = temporal_gettime(tabla_marcos[i].ultima_ref);
                 victima = i;
             }
         }
     }
-    if(victima == -1)
-        victima = 0;
+    if(victima == -1 || oldest == -1) {
+        log_error(logger_worker, "MMU: Error al elegir víctima LRU");
+        abort();
+    }
+
     return victima;
 }
 
@@ -109,8 +108,6 @@ t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file,
 
     void *destino = (char *)memoria_interna + (marco_index * tam_pagina);
 
-    log_info(logger_worker, "## Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n", query_id, marco_index, pagina, file, tag);
-
     t_paquete *respuesta = storage_read_block(query_id, file, tag, pagina, tam_pagina);
     if(respuesta->opcode != OK) {
         log_warning(logger_worker, "MMU: WARNING storage_read_block falló para %s:%s pag %d (marco %d). Se carga 0s.", file, tag, pagina, marco_index);
@@ -135,8 +132,13 @@ t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file,
     m->numero_pagina = pagina;
     m->modificado = false;
     m->usado = true;
-    m->ultima_ref = time(NULL);
+    if(m->ultima_ref) {
+        temporal_destroy(m->ultima_ref);
+        m->ultima_ref = NULL;
+    }
     m->libre = false;
+
+    log_info(logger_worker, "## Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n", query_id, marco_index, pagina, file, tag);
 
     return OK;
 }
@@ -145,10 +147,7 @@ t_opcode mmu_traer_pagina(int query_id, const char *file, const char *tag, int p
 
     *marco = buscar_marco_libre();
     if(*marco != -1) {
-        t_opcode resultado = cargar_pagina_en_marco(query_id, *marco, file, tag, pagina);
-        if(resultado != OK) {
-            return resultado;
-        }
+        return cargar_pagina_en_marco(query_id, *marco, file, tag, pagina);
     }
 
     int victima_index;
@@ -220,7 +219,7 @@ void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algo
         tabla_marcos[i].numero_pagina = -1;
         tabla_marcos[i].modificado = false;
         tabla_marcos[i].usado = false;
-        tabla_marcos[i].ultima_ref = 0;
+        tabla_marcos[i].ultima_ref = NULL;
     }
 
     puntero_clock = 0;
@@ -256,8 +255,10 @@ t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion
         memcpy(buffer + bytes_leidos, origen, (size_t)bytes_a_leer);
 
         tabla_marcos[marco].usado = true;
-        tabla_marcos[marco].ultima_ref = time(NULL);
-
+        if(tabla_marcos[marco].ultima_ref) {
+            temporal_destroy(tabla_marcos[marco].ultima_ref);
+        }
+        tabla_marcos[marco].ultima_ref = temporal_create();
         printf("Query %d: Acción: LEER - Dirección Física: %d - Bytes: %d\n", query_id, addr, bytes_a_leer);
 
         bytes_leidos += bytes_a_leer;
@@ -298,7 +299,10 @@ t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccio
 
         tabla_marcos[marco].modificado = true;
         tabla_marcos[marco].usado = true;
-        tabla_marcos[marco].ultima_ref = time(NULL);
+        if(tabla_marcos[marco].ultima_ref) {
+            temporal_destroy(tabla_marcos[marco].ultima_ref);
+        }
+        tabla_marcos[marco].ultima_ref = temporal_create();
 
         int max_print = TAM_PAGINA;
         int print_len = bytes_a_escribir < max_print ? bytes_a_escribir : max_print;
