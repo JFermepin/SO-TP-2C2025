@@ -28,7 +28,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
 
     pthread_rwlock_wrlock(lock);
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+    usleep(RETARDO_OPERACION * 1000); // Retardo en segundos
 
     char *path_file = string_from_format("%s/%s/", PATH_FILES, file);
 
@@ -125,7 +125,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+    usleep(RETARDO_OPERACION * 1000); // Retardo
 
     // Validación inicial (que exista y tamaño válido)
 
@@ -261,7 +261,7 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
 
     pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag_origen));
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+    usleep(RETARDO_OPERACION * 1000); // Retardo
 
     // Crear el nuevo FILE:TAG
     t_opcode resultado_creacion = crear_file(query_id, file_destino, tag_destino);
@@ -351,7 +351,7 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+    usleep(RETARDO_OPERACION * 1000); // Retardo 
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
@@ -492,8 +492,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
-
+    usleep(RETARDO_OPERACION * 1000); // Retardo 
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -632,7 +631,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         }
     }
 
-    sleep(RETARDO_ACCESO_BLOQUE / 1000); // Retardo en segundos para escribir el bloque
+    usleep(RETARDO_ACCESO_BLOQUE * 1000); // Retardo 
 
     // Escribir el buffer en el bloque físico final
     FILE *f = fopen(path_bloque_fisico_final, "rb+");
@@ -690,8 +689,8 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
 
     pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag));
 
-    sleep(RETARDO_OPERACION / 1000);     // Retardo en segundos
-    sleep(RETARDO_ACCESO_BLOQUE / 1000); // Retardo en segundos para leer el bloque
+    usleep(RETARDO_OPERACION * 1000);     // Retardo en segundos
+    usleep(RETARDO_ACCESO_BLOQUE * 1000); // Retardo en segundos para leer el bloque
 
     FILE *f = fopen(path_bloque_logico, "rb");
     if(!f) {
@@ -737,7 +736,7 @@ t_opcode eliminar_tag(int query_id, char *file, char *tag) {
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
-    sleep(RETARDO_OPERACION / 1000); // Retardo en segundos
+    usleep(RETARDO_OPERACION * 1000); // Retardo en segundos
 
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);

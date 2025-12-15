@@ -47,10 +47,10 @@ int inicializar_logger_worker() {
 }
 
 int inicializar_config_worker() {
-    // Creacion de config
-    config_worker = config_create(CONFIG_PATH);
+    char* path = string_from_format("configs/%s", CONFIG_PATH);
+    config_worker = config_create(path);
     if(config_worker == NULL) {
-        fprintf(stderr, "Error en la creacion del config, path: %s\n", CONFIG_PATH);
+        fprintf(stderr, "Error en la creacion del config, path: %s\n", path);
         return -1;
     }
 
@@ -70,7 +70,7 @@ int inicializar_config_worker() {
         fprintf(stderr, "Error: Faltan parámetros en el archivo de configuración.\n");
         return -1;
     }
-
+    free(path);
     return 0;
 }
 

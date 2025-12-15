@@ -23,9 +23,9 @@ void inicializar_logger_storage() {
 }
 
 void inicializar_config_storage(char *archivo_config) {
-
+    char* path = string_from_format("configs/%s", archivo_config);
     // Creacion de config
-    config_storage = config_create(archivo_config);
+    config_storage = config_create(path);
 
     if(config_storage == NULL) {
         perror("Error en la creacion del config.");
@@ -38,6 +38,8 @@ void inicializar_config_storage(char *archivo_config) {
     RETARDO_OPERACION = config_get_int_value(config_storage, "RETARDO_OPERACION");
     RETARDO_ACCESO_BLOQUE = config_get_int_value(config_storage, "RETARDO_ACCESO_BLOQUE");
     LOG_LEVEL = config_get_string_value(config_storage, "LOG_LEVEL");
+
+    free(path);
 }
 
 void inicializar_semaforos() {

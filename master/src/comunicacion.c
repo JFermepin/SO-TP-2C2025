@@ -126,6 +126,7 @@ void notificar_query_finalizada_ok(uint32_t query_id) {
     } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
         sem_post(contador_prioridades);
     }
+    destruir_paquete(paquete);
 }
 
 // Notificar que la query terminó con error al Query Control

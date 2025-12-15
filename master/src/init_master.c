@@ -22,10 +22,10 @@ void inicializar_logger_master(){
 }
 
 void inicializar_config_master(char* archivo_config){
-    //Creacion de config
-	config_master = config_create(archivo_config);
+    char* path = string_from_format("configs/%s", archivo_config);
+	config_master = config_create(path);
 	if(config_master == NULL){
-		printf("Error: No se pudo cargar el archivo de configuración '%s'\n", archivo_config);
+		printf("Error: No se pudo cargar el archivo de configuración '%s'\n", path);
         printf("Verifique que el archivo existe y es legible.\n");
 		abort();
 	}
@@ -36,6 +36,7 @@ void inicializar_config_master(char* archivo_config){
     TIEMPO_AGING = config_get_string_value(config_master, "TIEMPO_AGING");
     LOG_LEVEL = config_get_string_value(config_master, "LOG_LEVEL");    
 
+    free(path);
 }
 
 void inicializar_hilo_planificador() {
