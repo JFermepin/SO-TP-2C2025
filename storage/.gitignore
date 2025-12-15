@@ -21,4 +21,5 @@ obj/
 
 # File system
 
-file_system/
+file_system/*
+!file_system/superblock.config
