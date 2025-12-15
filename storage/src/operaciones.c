@@ -680,7 +680,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
 
     if(!existe_path(path_bloque_logico)) {
-        log_info(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
+        log_warning(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_bloque_logico);
         return OFF_LIMITS;
