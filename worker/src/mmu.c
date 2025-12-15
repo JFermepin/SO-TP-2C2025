@@ -66,23 +66,48 @@ static int avanzar_clock() {
 }
 
 static int elegir_victima_CLOCKM() {
-    // CLOCK-M: damos segundas oportunidades, preferimos usado==0 && modificado==0
-    for(;;) {
-        Marco *m = &tabla_marcos[puntero_clock];
-        if(!m->usado && !m->modificado) {
-            return avanzar_clock();
-        }
-        if(m->usado) {
-            m->usado = false;
-            avanzar_clock();
-            continue;
-        }
-        if(!m->usado && m->modificado) {
-            return avanzar_clock();
-        }
-        avanzar_clock();
+    // Algoritmo Clock Modificado (4 pasos conceptuales, reducidos a bucle)
+    // Buscamos en orden de preferencia:
+    // 1. (U=0, M=0) - Mejor víctima
+    // 2. (U=0, M=1) - Segunda mejor (mientras bajamos U de 1 a 0)
+    // Intentamos hasta encontrar víctima (garantizado eventualmente)
+    while (true) {
+        // Paso 1: Buscar (0, 0) sin modificar bit U
+        int inicio = puntero_clock;
+        do {
+            Marco *m = &tabla_marcos[puntero_clock];
+            if (!m->usado && !m->modificado) {
+                int victima = puntero_clock;
+                avanzar_clock(); // Dejar el puntero en el siguiente para la próxima
+                return victima;
+            }
+            puntero_clock = (puntero_clock + 1) % cantidad_marcos;
+        } while (puntero_clock != inicio);
+
+        // Paso 2: Buscar (0, 1) cambiando U=1 -> U=0
+        // Si encontramos (0, 1), esa es la víctima.
+        // Si encontramos (1, X), lo cambiamos a (0, X) y seguimos.
+        inicio = puntero_clock;
+        do {
+            Marco *m = &tabla_marcos[puntero_clock];
+            if (!m->usado && m->modificado) {
+                int victima = puntero_clock;
+                avanzar_clock(); // Dejar el puntero en el siguiente
+                return victima;
+            }
+            
+            if (m->usado) {
+                m->usado = false; // Segunda oportunidad
+            }
+            
+            puntero_clock = (puntero_clock + 1) % cantidad_marcos;
+        } while (puntero_clock != inicio);
+        
+        // Si llegamos acá, se ejecutaron los pasos 1 y 2 sin éxito.
+        // Pero en el paso 2, habremos cambiado muchos U=1 a U=0.
+        // Volvemos al inicio del while(true) para ejecutar pasos 3 y 4 (que son iguales a 1 y 2).
     }
-    return 0;
+    return 0; 
 }
 
 t_opcode flush_victima_if_needed(int query_id, Marco *m, int marco_idx) {
