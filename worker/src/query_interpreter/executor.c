@@ -31,6 +31,7 @@ t_opcode execute_instruction(Instruction inst) {
         respuesta = mmu_read(query_actual->id, inst.file, inst.tag, atoi(inst.arg1), atoi(inst.arg2), buffer, &leidos);
 
         if(respuesta != OK) {
+            free(buffer);
             break;
         }
 

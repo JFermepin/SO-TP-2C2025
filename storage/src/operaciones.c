@@ -415,27 +415,28 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
             log_info(logger_storage, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloques_fisicos[i]));
 
             // Liberar bloque físico actual
-            char *bloque_fisico = bloques_fisicos[i];
-            char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico));
+            char *bloque_fisico_viejo = strdup(bloques_fisicos[i]);
+            char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico_viejo));
 
             // Chequear si nadie más referencia al bloque físico
-            liberar_bloque_si_corrresponde(query_id, path_bloque_fisico_viejo, atoi(bloque_fisico));
-
-            free(path_bloque_fisico_viejo);
-
-            // Reapuntar el bloque lógico
-            char *path_bloque_fisico_nuevo = string_from_format("%s/%s.dat", PATH_PHYSICAL_BLOCKS, bloque_preexistente);
-
-            link(path_bloque_fisico_nuevo, path_bloque_logico);
-            log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloque_preexistente + strlen("block")));
+            liberar_bloque_si_corrresponde(query_id, path_bloque_fisico_viejo, atoi(bloque_fisico_viejo));
 
             // Actualizar el bloque físico en la metadata
             free(bloques_fisicos[i]);
             bloques_fisicos[i] = string_itoa(atoi(bloque_preexistente + strlen("block")));
 
-            log_info(logger_storage, "##%d - %s:%s Bloque Lógico %d se reasigna de %s a %d", query_id, file, tag, i, bloque_fisico, atoi(bloque_preexistente + strlen("block")));
+            char *bloque_fisico_nuevo = bloques_fisicos[i];
+            char *path_bloque_fisico_nuevo = string_from_format("%s/%s.dat", PATH_PHYSICAL_BLOCKS, bloque_preexistente);
+
+            // Reapuntar el bloque lógico
+            link(path_bloque_fisico_nuevo, path_bloque_logico);
+            log_info(logger_storage, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloque_fisico_nuevo));
+
+            log_info(logger_storage, "##%d - %s:%s Bloque Lógico %d se reasigna de %s a %d", query_id, file, tag, i, bloque_fisico_viejo, atoi(bloque_fisico_nuevo));
 
             free(path_bloque_fisico_nuevo);
+            free(path_bloque_fisico_viejo);
+            free(bloque_fisico_viejo);
 
         } else {
 
@@ -504,6 +505,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
         free(path_tag);
         free(path_metadata);
+        free(file_tag);
         config_destroy(config_metadata);
         return WRITING_NOT_ALLOWED;
     }
@@ -656,6 +658,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
     free(path_metadata);
     free(path_bloque_logico);
     free(path_bloque_fisico_final);
+    free(file_tag);
     string_array_destroy(bloques_fisicos);
     config_destroy(config_metadata);
 
