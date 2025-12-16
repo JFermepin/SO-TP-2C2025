@@ -19,7 +19,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
         pthread_mutex_unlock(&mutex_dict_locks_tags);
         free(lock);
         free(file_tag);
-        log_warning(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
+        log_error(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
         return FILE_TAG_ALREADY_EXISTS;
     } else {
         dictionary_put(dict_locks_tags, file_tag, lock);
@@ -30,7 +30,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
 
     usleep(RETARDO_OPERACION * 1000); // Retardo en segundos
 
-    char *path_file = string_from_format("%s/%s/", PATH_FILES, file);
+    char *path_file = string_from_format("%s/%s", PATH_FILES, file);
 
     // Verificamos si el file ya existe (Es necesario chequear que el FILE existe??? Solo se usa crear_file para files de 0 y TAG para hacer tags nuevos? O se puede usar crear_file para crear un TAG dentro de un file preexistente?
     if(!existe_path(path_file)) {
@@ -42,7 +42,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
         }
     }
 
-    char *path_tag = string_from_format("%s/%s/%s/", PATH_FILES, file, tag);
+    char *path_tag = string_from_format("%s/%s", path_file, tag);
 
     // Verificamos si ya existe el TAG
     if(!existe_path(path_tag)) {
@@ -56,7 +56,7 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
         }
 
         char *path_metadata = string_from_format("%s/metadata.config", path_tag);
-        char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
+        char *path_logical_blocks = string_from_format("%s/logical_blocks", path_tag);
 
         // Creamos el archivo metadata.config y lo inicializamos
         FILE *archivo_metadata = fopen(path_metadata, "w");
@@ -97,7 +97,9 @@ t_opcode crear_file(int query_id, char *file, char *tag) {
         return OK;
 
     } else {
-        log_warning(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
+
+        log_error(logger_storage, "Creacion del FILE:TAG %s:%s detenida. TAG ya existe", file, tag);
+
         free(path_file);
         free(path_tag);
 
@@ -112,7 +114,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
     char *path_tag = string_from_format("%s/%s/%s", PATH_FILES, file, tag);
 
     if(!existe_path(path_tag)) {
-        log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        log_error(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
@@ -136,7 +138,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
     // Si está committeado, no se puede truncar
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
-        log_warning(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
+        log_error(logger_storage, "Truncamiento del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
         free(path_tag);
         free(path_metadata);
         config_destroy(config_metadata);
@@ -245,13 +247,13 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
 
     // Validación inicial (que exista el tag origen y no exista el destino)
     if(!existe_path(path_tag_origen)) {
-        log_warning(logger_storage, "Tagueo desde %s:%s a %s:%s detenido. FILE:TAG origen no encontrado", file_origen, tag_origen, file_destino, tag_destino);
+        log_error(logger_storage, "Tagueo desde %s:%s a %s:%s detenido. FILE:TAG origen no encontrado", file_origen, tag_origen, file_destino, tag_destino);
         free(path_tag_origen);
         return FILE_TAG_NOT_FOUND;
     }
 
     if(existe_path(path_tag_destino)) {
-        log_warning(logger_storage, "Tagueo desde %s:%s a %s:%s detenido. FILE:TAG destino ya existe", file_origen, tag_origen, file_destino, tag_destino);
+        log_error(logger_storage, "Tagueo desde %s:%s a %s:%s detenido. FILE:TAG destino ya existe", file_origen, tag_origen, file_destino, tag_destino);
         free(path_tag_origen);
         free(path_tag_destino);
         return FILE_TAG_ALREADY_EXISTS;
@@ -275,7 +277,6 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
     }
 
     // Tomar los datos de las estructuras del FILE:TAG origen
-    char *path_logical_blocks_origen = string_from_format("%s/logical_blocks/", path_tag_origen);
     char *path_metadata_origen = string_from_format("%s/metadata.config", path_tag_origen);
     t_config *config_metadata_origen = config_create(path_metadata_origen);
 
@@ -284,12 +285,11 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
     int bloques_origen = tamanio_origen / BLOCK_SIZE;
 
     free(path_tag_origen);
-    free(path_logical_blocks_origen);
     free(path_metadata_origen);
     config_destroy(config_metadata_origen);
 
     // Abrir las estructuras del FILE:TAG destino
-    char *path_logical_blocks_destino = string_from_format("%s/logical_blocks/", path_tag_destino);
+    char *path_logical_blocks_destino = string_from_format("%s/logical_blocks", path_tag_destino);
     char *path_metadata_destino = string_from_format("%s/metadata.config", path_tag_destino);
     t_config *config_metadata_destino = config_create(path_metadata_destino);
 
@@ -344,14 +344,14 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
 
     // Validación inicial (que exista)
     if(!existe_path(path_tag)) {
-        log_warning(logger_storage, "Commit del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        log_error(logger_storage, "Commit del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    usleep(RETARDO_OPERACION * 1000); // Retardo 
+    usleep(RETARDO_OPERACION * 1000); // Retardo
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
@@ -372,7 +372,7 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
     }
 
     // Bloques
-    char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
+    char *path_logical_blocks = string_from_format("%s/logical_blocks", path_tag);
     char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
 
     // Recorremos los bloques logicos y revisamos la tabla hash
@@ -483,7 +483,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
 
     // Validación inicial (que exista)
     if(!existe_path(path_tag)) {
-        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
@@ -492,7 +492,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
 
     pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
 
-    usleep(RETARDO_OPERACION * 1000); // Retardo 
+    usleep(RETARDO_OPERACION * 1000); // Retardo
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -501,7 +501,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
     char *estado = config_get_string_value(config_metadata, "ESTADO");
     if(strcmp(estado, "COMMITED") == 0) {
         pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
-        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
+        log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. El TAG se encuentra en estado COMMITED", file, tag);
         free(path_tag);
         free(path_metadata);
         config_destroy(config_metadata);
@@ -516,7 +516,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
 
     if(!existe_path(path_bloque_logico)) {
         pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
-        log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
+        log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_metadata);
         free(path_bloque_logico);
@@ -538,7 +538,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         if(bloque_libre == -1) {
             pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
 
-            log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
+            log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
 
             free(path_tag);
             free(path_metadata);
@@ -589,7 +589,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
                 int bloque_libre = buscar_bloque_libre_y_ocuparlo(query_id);
                 if(bloque_libre == -1) {
                     pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
-                    log_warning(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
+                    log_error(logger_storage, "Escritura del FILE:TAG %s:%s detenido. No hay bloques físicos libres disponibles", file, tag);
                     free(path_tag);
                     free(path_metadata);
                     free(path_bloque_logico);
@@ -631,7 +631,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         }
     }
 
-    usleep(RETARDO_ACCESO_BLOQUE * 1000); // Retardo 
+    usleep(RETARDO_ACCESO_BLOQUE * 1000); // Retardo
 
     // Escribir el buffer en el bloque físico final
     FILE *f = fopen(path_bloque_fisico_final, "rb+");
@@ -670,7 +670,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
 
     // Validación inicial (que exista)
     if(!existe_path(path_tag)) {
-        log_warning(logger_storage, "Lectura del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
+        log_error(logger_storage, "Lectura del FILE:TAG %s:%s detenido. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
@@ -679,7 +679,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     char *path_bloque_logico = string_from_format("%s/logical_blocks/%06d.dat", path_tag, bloque_logico);
 
     if(!existe_path(path_bloque_logico)) {
-        log_warning(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
+        log_error(logger_storage, "Lectura del FILE:TAG %s:%s detenida. Fuera de limites. El bloque lógico %d no existe", file, tag, bloque_logico);
         free(path_tag);
         free(path_bloque_logico);
         return OFF_LIMITS;
@@ -723,13 +723,13 @@ t_opcode eliminar_tag(int query_id, char *file, char *tag) {
 
     // Validación inicial (que exista y que no sea el initial_file)
     if(!existe_path(path_tag)) {
-        log_warning(logger_storage, "Eliminación del FILE:TAG %s:%s detenida. FILE:TAG no encontrado", file, tag);
+        log_error(logger_storage, "Eliminación del FILE:TAG %s:%s detenida. FILE:TAG no encontrado", file, tag);
         free(path_tag);
         return FILE_TAG_NOT_FOUND;
     }
 
     if(strcmp(file, "initial_file") == 0 && strcmp(tag, "BASE") == 0) {
-        log_warning(logger_storage, "Eliminación del FILE:TAG %s:%s detenida. No se puede eliminar el initial_file", file, tag);
+        log_error(logger_storage, "Eliminación del FILE:TAG %s:%s detenida. No se puede eliminar el initial_file", file, tag);
         free(path_tag);
         return WRITING_NOT_ALLOWED;
     }
@@ -745,7 +745,7 @@ t_opcode eliminar_tag(int query_id, char *file, char *tag) {
     t_config *config_metadata = config_create(path_metadata);
 
     // Bloques
-    char *path_logical_blocks = string_from_format("%s/logical_blocks/", path_tag);
+    char *path_logical_blocks = string_from_format("%s/logical_blocks", path_tag);
     char **bloques_fisicos = config_get_array_value(config_metadata, "BLOCKS");
 
     // Recorremos los bloques logicos y revisamos la tabla hash

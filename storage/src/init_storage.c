@@ -23,7 +23,7 @@ void inicializar_logger_storage() {
 }
 
 void inicializar_config_storage(char *archivo_config) {
-    char* path = string_from_format("configs/%s", archivo_config);
+    char *path = string_from_format("configs/%s", archivo_config);
     // Creacion de config
     config_storage = config_create(path);
 
@@ -64,8 +64,8 @@ void inicializar_fs() {
 
 void inicializar_paths() {
     // Paths principales
-    PATH_PHYSICAL_BLOCKS = string_from_format("%s/physical_blocks/", PUNTO_MONTAJE);
-    PATH_FILES = string_from_format("%s/files/", PUNTO_MONTAJE);
+    PATH_PHYSICAL_BLOCKS = string_from_format("%s/physical_blocks", PUNTO_MONTAJE);
+    PATH_FILES = string_from_format("%s/files", PUNTO_MONTAJE);
     PATH_BITMAP = string_from_format("%s/bitmap.bin", PUNTO_MONTAJE);
     PATH_BLOCKS_HASH = string_from_format("%s/blocks_hash_index.config", PUNTO_MONTAJE);
 }
