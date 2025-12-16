@@ -697,6 +697,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
         log_error(logger_storage, "No se pudo abrir el bloque logico %d en: %s", bloque_logico, path_bloque_logico);
         free(path_tag);
         free(path_bloque_logico);
+        free(file_tag);
         abort();
     }
 
@@ -708,6 +709,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     // Liberar memoria
     free(path_tag);
     free(path_bloque_logico);
+    free(file_tag);
 
     log_info(logger_storage, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, file, tag, bloque_logico);
     log_debug(logger_storage, "##%d - Contenido leído: %.*s", query_id, BLOCK_SIZE, (char *)buffer);

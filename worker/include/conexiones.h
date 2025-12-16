@@ -25,6 +25,6 @@ t_paquete *storage_read_block(uint32_t query_id, const char *file, const char *t
 t_opcode storage_write_block(uint32_t query_id, const char *file, const char *tag, int page_number, const void *src_buffer, int block_size);
 
 void master_send_read(uint32_t query_id, char *, char *, int, const void *contenido);
-void master_notify_end(t_opcode origen, t_opcode razon);
+void master_notify_end(t_opcode origen, t_opcode razon, int query_id);
 
 #endif

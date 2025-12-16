@@ -159,8 +159,8 @@ t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file,
     m->usado = true;
     if(m->ultima_ref) {
         temporal_destroy(m->ultima_ref);
-        m->ultima_ref = NULL;
     }
+    m->ultima_ref = temporal_create(); 
     m->libre = false;
 
     log_info(logger_worker, "## Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n", query_id, marco_index, pagina, file, tag);

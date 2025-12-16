@@ -210,7 +210,8 @@ void *atender_conexion_worker(void *socket_worker) {
             t_paquete *respuesta = crear_paquete(resultado);
             cargar_bytes_al_buffer(respuesta->buffer, data, BLOCK_SIZE);
             enviar_paquete(respuesta, fd_worker);
-
+            
+            destruir_paquete(respuesta);
             free(file);
             free(tag);
             free(data);

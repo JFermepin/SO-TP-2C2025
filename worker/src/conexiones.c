@@ -334,11 +334,11 @@ void master_send_read(uint32_t query_id, char *file, char *tag, int leidos, cons
     destruir_paquete(paquete);
 }
 
-void master_notify_end(t_opcode origen, t_opcode razon) {
+void master_notify_end(t_opcode origen, t_opcode razon, int query_id) {
 
     t_paquete *paquete = crear_paquete(origen);
 
-    cargar_int_al_buffer(paquete->buffer, (int)query_actual->id);
+    cargar_int_al_buffer(paquete->buffer, query_id);
     cargar_int_al_buffer(paquete->buffer, razon);
 
     enviar_paquete(paquete, *socket_master);

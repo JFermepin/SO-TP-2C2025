@@ -10,12 +10,14 @@ void *run_query() {
 
         t_opcode resultado = execute_instruction(inst);
 
+        int query_id = query_actual->id;
+        
         if(resultado != OK && query_actual->finalizada) {
 
             log_info(logger_worker, "## Query %d: Finalizada por error de storage", query_actual->id);
-            master_notify_end(QUERY_ERROR_STORAGE, resultado);
             query_local_destruir(query_actual);
             query_actual = NULL;
+            master_notify_end(QUERY_ERROR_STORAGE, resultado, query_id);
             return 0;
 
         } else if(resultado == OK && query_actual->finalizada) {
@@ -23,14 +25,14 @@ void *run_query() {
             t_opcode resultado_flush = mmu_flush_all(query_actual->id);
             if(resultado_flush != OK) {
                 log_error(logger_worker, "## Query %d: Error en flush final antes de completar la query", query_actual->id);
-                master_notify_end(QUERY_ERROR_STORAGE, resultado_flush);
                 query_local_destruir(query_actual);
                 query_actual = NULL;
+                master_notify_end(QUERY_ERROR_STORAGE, resultado_flush, query_id);
                 return 0;
             }
-            master_notify_end(QUERY_FINALIZADA_OK, OK);
             query_local_destruir(query_actual);
             query_actual = NULL;
+            master_notify_end(QUERY_FINALIZADA_OK, OK, query_id);
             return 0;
 
         } else {
