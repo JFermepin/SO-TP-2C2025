@@ -1,4 +1,5 @@
 #include "../include/conexiones.h"
+#include "../include/worker.h"
 
 int conectarse_a_storage() {
 
@@ -120,12 +121,20 @@ void manejar_recepcion_query(t_paquete *paquete) {
         return;
     }
 
+    t_query_local *nueva_query = query_local_crear(qid, qpc, archivo_query);
+    
+    pthread_mutex_lock(&mutex_query_actual);
+    
     if(query_actual != NULL) {
         log_error(logger_worker, "ENVIAR_QUERY recibido pero ya hay una query corriendo (ID: %d)", query_actual->id);
+        pthread_mutex_unlock(&mutex_query_actual); // Liberar antes de salir
+        query_local_destruir(nueva_query); // Limpiar la que creamos al pedo
         abort();
     }
 
-    query_actual = query_local_crear(qid, qpc, archivo_query);
+    query_actual = nueva_query;
+
+    pthread_mutex_unlock(&mutex_query_actual);
 
     free(archivo_query);
 
@@ -142,6 +151,7 @@ void manejar_recepcion_query(t_paquete *paquete) {
 }
 
 void manejar_desalojo_query(int query_id) {
+    pthread_mutex_lock(&mutex_query_actual);
     if(query_actual == NULL) {
         log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
         return;
@@ -153,7 +163,7 @@ void manejar_desalojo_query(int query_id) {
     }
 
     query_actual->desalojada = true;
-
+    pthread_mutex_unlock(&mutex_query_actual);
     log_trace(logger_worker, "Desalojo de query recibido correctamente");
 }
 

@@ -7,6 +7,6 @@
 #include "../types.h"
 #include "query_local.h"
 
-t_opcode execute_instruction(Instruction inst);
+t_opcode execute_instruction(Instruction inst, int query_id);
 
 #endif

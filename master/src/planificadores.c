@@ -52,10 +52,13 @@ t_worker *buscar_worker_disponible() {
     pthread_mutex_lock(&mutex_workers_conectados);
     for(int i = 0; i < list_size(workers_conectados); i++) {
         t_worker *worker = (t_worker *)list_get(workers_conectados, i);
+        pthread_mutex_lock(&worker->mutex_interno);
         if(!worker->ocupado) {
             worker_encontrado = worker;
+            pthread_mutex_unlock(&worker->mutex_interno);
             break;
         }
+        pthread_mutex_unlock(&worker->mutex_interno);
     }
     pthread_mutex_unlock(&mutex_workers_conectados);
     return worker_encontrado;
@@ -152,20 +155,27 @@ void replanificar_prioridades() {
         return;
     }
 
+    pthread_mutex_lock(cola_ready.mutex);
     // Obtener la query de mayor prioridad (primera en cola ordenada)
-    monitor_ordenar_por_prioridad(&cola_ready);
+    list_sort(cola_ready.cola->lista_querys, comparar_prioridad);
 
     // Peek: obtener la primera query sin removerla (función protegida por mutex)
     t_query *query_ready = monitor_peek(&cola_ready);
     if(query_ready == NULL) {
+        pthread_mutex_unlock(cola_ready.mutex);
         return;
     }
 
+    int prioridad_query_candidata = query_ready->prioridad;
+    int id_query_candidata = query_ready->id;
+
+    pthread_mutex_unlock(cola_ready.mutex);
     // Buscar worker disponible
     t_worker *worker = buscar_worker_disponible();
     if(worker != NULL) {
         // Hay worker libre, asignar inmediatamente
         t_query *query = monitor_pop(&cola_ready);
+
         if(query != NULL) {
             ejecutar_query_en_worker(worker, query);
         }
@@ -173,12 +183,18 @@ void replanificar_prioridades() {
     }
 
     // No hay workers libres, verificar si puede desalojar
-    t_worker *worker_a_desalojar = buscar_worker_para_desalojar(query_ready->prioridad);
+    t_worker *worker_a_desalojar = buscar_worker_para_desalojar(prioridad_query_candidata);
 
     if(worker_a_desalojar != NULL) {
+        pthread_mutex_lock(&worker_a_desalojar->mutex_interno);
+        int id_query_actual_worker = worker_a_desalojar->query_actual_id;
+        int worker_id = worker_a_desalojar->worker_id;
+        pthread_mutex_unlock(&worker_a_desalojar->mutex_interno);
+
         log_trace(logger_master, "Se desaloja la Query %d del Worker %d por mayor prioridad de Query %d",
-                  worker_a_desalojar->query_actual_id, worker_a_desalojar->worker_id, query_ready->id);
-        enviar_desalojo_a_worker(worker_a_desalojar, worker_a_desalojar->query_actual_id);
+                  id_query_actual_worker, worker_id, id_query_candidata);
+
+        enviar_desalojo_a_worker(worker_a_desalojar, id_query_actual_worker);
         // NOTA: El worker seguirá ocupado hasta que responda con QUERY_DESALOJADA
         // En ese momento se asignará la nueva query en procesar_query_desalojada()
     } else {
@@ -187,6 +203,8 @@ void replanificar_prioridades() {
 }
 
 void ejecutar_query_en_worker(t_worker *worker, t_query *query) {
+    
+    pthread_mutex_lock(&worker->mutex_interno);
     // Establecer timestamp de inicio de ejecución
     if(query->tiempo_inicio_ejecucion != NULL) {
         temporal_destroy(query->tiempo_inicio_ejecucion);
@@ -199,9 +217,9 @@ void ejecutar_query_en_worker(t_worker *worker, t_query *query) {
     worker->prioridad_query_actual = query->prioridad;
     query->worker_id = worker->worker_id;
 
+    pthread_mutex_unlock(&worker->mutex_interno);
     // Mover query a cola EXEC
     monitor_push(&cola_exec, query);
-
     // Enviar query al worker
     enviar_query_a_worker(worker, query);
 }
@@ -214,6 +232,8 @@ void finalizar_query_en_worker(int worker_id) {
         log_error(logger_master, "Worker %d no encontrado", worker_id);
         return;
     }
+    //Protejo el acceso a la estructura del worker
+    pthread_mutex_lock(&worker->mutex_interno);
 
     if(!worker->ocupado) {
         log_warning(logger_master, "Worker %d no tiene query asignada", worker_id);
@@ -240,6 +260,8 @@ void finalizar_query_en_worker(int worker_id) {
     worker->prioridad_query_actual = -1;
     worker->desalojo_pendiente = false;
 
+    pthread_mutex_unlock(&worker->mutex_interno);
+
     // Señalar que hay un worker disponible
     if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0)
         sem_post(contador_workers_disponibles);
@@ -256,6 +278,8 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
 
     for(int i = 0; i < list_size(workers_conectados); i++) {
         t_worker *worker = (t_worker *)list_get(workers_conectados, i);
+        //Protejo el acceso a la estructura del worker
+        pthread_mutex_lock(&worker->mutex_interno); 
         // Desalojar si el worker tiene PEOR prioridad (número mayor) que la nueva query
         // Y si es la peor prioridad encontrada hasta ahora
         if(worker->ocupado &&
@@ -265,6 +289,7 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
             peor_prioridad = worker->prioridad_query_actual;
             candidato = worker;
         }
+        pthread_mutex_unlock(&worker->mutex_interno);
     }
 
     pthread_mutex_unlock(&mutex_workers_conectados);
@@ -273,22 +298,31 @@ t_worker *buscar_worker_para_desalojar(int prioridad_nueva_query) {
 
 void desalojar_query_en_worker(t_worker *worker, uint32_t pc_actual) {
     // Buscar la query en EXEC
-    t_query *query_desalojada = buscar_y_remover_query_por_id(&cola_exec, worker->query_actual_id);
+    pthread_mutex_lock(&worker->mutex_interno);
+    int query_id_a_buscar = worker->query_actual_id;
+    pthread_mutex_unlock(&worker->mutex_interno);
+
+    t_query *query_desalojada = buscar_y_remover_query_por_id(&cola_exec, query_id_a_buscar);
+    if (query_desalojada == NULL) {
+        log_error(logger_master, "Intento de desalojar query %d pero ya no está en EXEC (probablemente finalizó)", query_id_a_buscar);
+        return; 
+    }
     // Si no esta conectado el Query Control, finalizar directamente
     if(query_desalojada->fd_query_control == -1) {
-        t_worker *worker = buscar_worker_por_id(query_desalojada->worker_id);
-        if(worker != NULL) {
-            worker->ocupado = false;
-            worker->query_actual_id = -1;
-            worker->prioridad_query_actual = -1;
+        
+        pthread_mutex_lock(&worker->mutex_interno);
+        worker->ocupado = false;
+        worker->query_actual_id = -1;
+        worker->prioridad_query_actual = -1;
+        pthread_mutex_unlock(&worker->mutex_interno);
 
             // Señalizar al planificador que hay worker disponible
-            if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
+        if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
                 sem_post(contador_workers_disponibles);
-            } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
+         } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
                 sem_post(contador_prioridades);
-            }
         }
+        
         monitor_push(&cola_exit, query_desalojada);
         log_info(logger_master, "## Se desaloja la Query %d (%d) del Worker %d - Motivo: DESCONEXION DEL QUERY CONTROL", query_desalojada->id, query_desalojada->prioridad, worker->worker_id);
         return;

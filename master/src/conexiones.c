@@ -80,6 +80,12 @@ void gestionar_clientes() {
                 nuevo_worker->query_actual_id = -1;
                 nuevo_worker->prioridad_query_actual = -1;
                 nuevo_worker->desalojo_pendiente = false;
+                if (pthread_mutex_init(&nuevo_worker->mutex_interno, NULL) != 0) {
+                    log_error(logger_master, "Error al inicializar mutex del worker");
+                    free(nuevo_worker);
+                    close(fd_cliente);
+                    exit(EXIT_FAILURE);
+                }
 
                 agregar_worker_conectado(nuevo_worker);
                 log_info(logger_master, "## Se conecta el Worker %d - Cantidad total de Workers: %d", id, cantidad_workers_conectados());

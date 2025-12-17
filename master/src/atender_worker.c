@@ -28,8 +28,11 @@ void *atender_conexion_worker(void *worker_ptr) {
 
         switch(paquete->opcode) {
         case LECTURA_REALIZADA:
-            enviar_lectura_a_query_control(worker->query_actual_id, paquete);
-            log_info(logger_master, "## Se envia un mensaje de lectura de la Query %d en el Worker %d", worker->query_actual_id, worker->worker_id);
+            pthread_mutex_lock(&worker->mutex_interno);
+            int id_query_actual = worker->query_actual_id;
+            pthread_mutex_unlock(&worker->mutex_interno);
+            enviar_lectura_a_query_control(id_query_actual, paquete);
+            log_info(logger_master, "## Se envia un mensaje de lectura de la Query %d en el Worker %d", id_query_actual, worker->worker_id);
             break;
         case QUERY_FINALIZADA_OK:
             finalizar_query_en_worker(worker->worker_id);
@@ -67,12 +70,16 @@ void eliminar_worker(t_worker *worker) {
         return;
     }
 
-    // Si el worker tenía una query asignada, manejar la situación
-    if(worker->ocupado) {
-        uint32_t query_id = worker->query_actual_id;
+    pthread_mutex_lock(&worker->mutex_interno);
+    bool estaba_ocupado = worker->ocupado;
+    uint32_t query_id = worker->query_actual_id;
+    int worker_id = worker->worker_id;
+    pthread_mutex_unlock(&worker->mutex_interno);
 
+    // Si el worker tenía una query asignada, manejar la situación
+    if(estaba_ocupado) {
         log_warning(logger_master, "Worker %d se desconectó mientras ejecutaba Query %d",
-                    worker->worker_id, query_id);
+                    worker_id, query_id);
 
         // Buscar y remover la query de la cola EXEC
         t_query *query_interrumpida = buscar_y_remover_query_por_id(&cola_exec, query_id);
@@ -88,15 +95,15 @@ void eliminar_worker(t_worker *worker) {
             // Mover a cola EXIT (aunque sea con error)
             monitor_push(&cola_exit, query_interrumpida);
             log_error(logger_master, "Query %d movida a EXIT por desconexión del Worker %d",
-                      query_id, worker->worker_id);
+                      query_id, worker_id);
 
             notificar_query_finalizada_error_del_worker(query_id);
         } else {
             log_error(logger_master, "No se encontró Query %d en cola EXEC para Worker %d",
-                      query_id, worker->worker_id);
+                      query_id, worker_id);
         }
-        log_info(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker->worker_id);
-        // Decrementar nivel de multiprocesamiento
+        log_info(logger_master, "## Se termino la Query %d en el Worker %d", query_id, worker_id);
+        
         eliminar_worker_conectado(worker);
     }
     // Buscar y remover worker de la lista de workers conectados
@@ -126,6 +133,7 @@ void eliminar_worker(t_worker *worker) {
     }
     // Liberar memoria del worker
     int worker_id_temp = worker->worker_id; // Guardar ID antes de liberar
+    pthread_mutex_destroy(&worker->mutex_interno);
     free(worker);
 
     log_trace(logger_master, "Worker %d eliminado completamente. Workers activos: %d",

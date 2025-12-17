@@ -29,6 +29,7 @@ typedef struct {
     uint32_t query_actual_id;   // ID de query ejecutando
     int prioridad_query_actual; // Para comparar en desalojo
     bool desalojo_pendiente;
+    pthread_mutex_t mutex_interno; // Mutex para proteger datos del worker
 } t_worker;
 
 #endif

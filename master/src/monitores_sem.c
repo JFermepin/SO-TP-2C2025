@@ -136,16 +136,14 @@ t_query* monitor_pop(t_monitor_cola *monitor) {
     return query;
 }
 
-// Obtener la primera query sin removerla 
+// Obtener la primera query sin removerla y sin proteger la lista 
 t_query* monitor_peek(t_monitor_cola *monitor) {
-    pthread_mutex_lock(monitor->mutex);
     
     t_query *query = NULL;
     if (!list_is_empty(monitor->cola->lista_querys)) {
         query = (t_query*)list_get(monitor->cola->lista_querys, 0);
     }
     
-    pthread_mutex_unlock(monitor->mutex);
     return query;
 }
 

@@ -5,30 +5,31 @@
 #include "init_worker.h"
 
 // Variables generales
-char *CONFIG_PATH;
-int WORKER_ID;
-int TAM_PAGINA;
+extern char *CONFIG_PATH;
+extern int WORKER_ID;
+extern int TAM_PAGINA;
 
 // Logger y config
-t_log *logger_worker;
-t_config *config_worker;
+extern t_log *logger_worker;
+extern t_config *config_worker;
 
 // Variables del config
-char *IP_MASTER;
-char *PUERTO_MASTER;
-char *IP_STORAGE;
-char *PUERTO_STORAGE;
-char *TAM_MEMORIA;
-char *RETARDO_MEMORIA;
-char *ALGORITMO_REEMPLAZO;
-char *PATH_QUERIES;
-char *LOG_LEVEL;
+extern char *IP_MASTER;
+extern char *PUERTO_MASTER;
+extern char *IP_STORAGE;
+extern char *PUERTO_STORAGE;
+extern char *TAM_MEMORIA;
+extern char *RETARDO_MEMORIA;
+extern char *ALGORITMO_REEMPLAZO;
+extern char *PATH_QUERIES;
+extern char *LOG_LEVEL;
 
 // FDs
-int *socket_storage;
-int *socket_master;
+extern int *socket_storage;
+extern int *socket_master;
 
 // Query actual en ejecución
-t_query_local *query_actual;
+extern t_query_local *query_actual;
+extern pthread_mutex_t mutex_query_actual;
 
 #endif

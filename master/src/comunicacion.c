@@ -30,36 +30,45 @@ void enviar_query_a_worker(t_worker *worker, t_query *query) {
 }
 
 void enviar_desalojo_a_worker(t_worker *worker, uint32_t query_id) {
+    pthread_mutex_lock(&worker->mutex_interno);
+    int worker_id = worker->worker_id;
+    worker->desalojo_pendiente = true;
+    int fd_worker = worker->fd_worker;
+    pthread_mutex_unlock(&worker->mutex_interno);
+
     log_info(logger_master, "Solicitando desalojo de Query %d al Worker %d",
-             query_id, worker->worker_id);
+             query_id, worker_id);
 
     // Crear paquete DESALOJAR_QUERY
     t_paquete *paquete = crear_paquete(DESALOJAR_QUERY);
     cargar_int_al_buffer(paquete->buffer, query_id);
-    enviar_paquete(paquete, worker->fd_worker);
+    enviar_paquete(paquete, fd_worker);
     destruir_paquete(paquete);
     
-    worker->desalojo_pendiente = true;
-    log_trace(logger_master, "Solicitud de desalojo enviada al Worker %d", worker->worker_id);
+    log_trace(logger_master, "Solicitud de desalojo enviada al Worker %d", worker_id);
 }
 
 // Procesar query desalojada desde worker
 void procesar_query_desalojada(t_worker *worker, t_paquete *paquete) {
+    
+    pthread_mutex_lock(&worker->mutex_interno);
     worker->desalojo_pendiente = false;
+    uint32_t id_asignada_actualmente = worker->query_actual_id;
+    pthread_mutex_unlock(&worker->mutex_interno);
     // Extraer query_id y PC del paquete
-    uint32_t query_id;
+    uint32_t query_id_recibido;
     uint32_t pc_actual;
 
-    if(extraer_int_de_buffer(paquete->buffer, (int *)&query_id) != 0 ||
+    if(extraer_int_de_buffer(paquete->buffer, (int *)&query_id_recibido) != 0 ||
        extraer_int_de_buffer(paquete->buffer, (int *)&pc_actual) != 0) {
         log_error(logger_master, "Error al extraer datos de query desalojada del Worker %d", worker->worker_id);
         return;
     }
 
     // Verificar que el query_id coincide con el worker
-    if(query_id != worker->query_actual_id) {
+    if(query_id_recibido != id_asignada_actualmente) {
         log_warning(logger_master, "Query ID inconsistente: Worker %d reporta query %d pero tiene asignada query %d",
-                    worker->worker_id, query_id, worker->query_actual_id);
+                    worker->worker_id, query_id_recibido, id_asignada_actualmente);
     }
 
     // Manejar el desalojo de la query
@@ -75,9 +84,11 @@ void procesar_query_desalojada(t_worker *worker, t_paquete *paquete) {
         ejecutar_query_en_worker(worker, query_nueva); // Asignar nueva query
     } else {
         // No hay queries pendientes, liberar worker
+        pthread_mutex_lock(&worker->mutex_interno);
         worker->ocupado = false;
         worker->query_actual_id = -1;
         worker->prioridad_query_actual = -1;
+        pthread_mutex_unlock(&worker->mutex_interno);
 
         // Señalar que hay worker disponible para otros planificadores
         if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
