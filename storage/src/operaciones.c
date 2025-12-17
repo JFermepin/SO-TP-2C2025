@@ -125,7 +125,11 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_get(dict_locks_tags, file_tag);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    pthread_rwlock_wrlock(lock);
 
     usleep(RETARDO_OPERACION * 1000); // Retardo
 
@@ -206,9 +210,6 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
             free(path_bloque_logico);
         }
 
-        bitarray_set_bit(bitmap, 0); // Marcar bloque 0 como usado
-        msync(bitmap->bitarray, bitmap->size, MS_SYNC);
-
         char *bloques_texto = string_from_array(bloques_fisicos);
         config_set_value(config_metadata, "BLOCKS", bloques_texto);
         free(bloques_texto);
@@ -225,7 +226,7 @@ t_opcode truncar_file(int query_id, char *file, char *tag, int tamanio_nuevo) {
     config_set_value(config_metadata, "TAMAÑO", tamanio_texto);
     config_save(config_metadata);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_unlock(lock);
 
     // Liberar memoria
     free(file_tag);
@@ -261,7 +262,11 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
 
     char *file_tag_origen = string_from_format("%s:%s", file_origen, tag_origen);
 
-    pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag_origen));
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_get(dict_locks_tags, file_tag_origen);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    pthread_rwlock_rdlock(lock);
 
     usleep(RETARDO_OPERACION * 1000); // Retardo
 
@@ -321,7 +326,7 @@ t_opcode tag_file(int query_id, char *file_origen, char *tag_origen, char *file_
 
     config_save(config_metadata_destino);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag_origen));
+    pthread_rwlock_unlock(lock);
 
     // Liberar memoria
     free(file_tag_origen);
@@ -351,9 +356,13 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    usleep(RETARDO_OPERACION * 1000); // Retardo
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_get(dict_locks_tags, file_tag);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
 
-    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_wrlock(lock);
+
+    usleep(RETARDO_OPERACION * 1000); // Retardo
 
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
@@ -410,13 +419,23 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
 
             // HASH YA EXISTE → deduplicar
 
+            log_trace(logger_storage, "Commit FILE:TAG %s:%s : Bloque existente en la tabla hash encontrado para bloque lógico %d: %s", file, tag, i, bloque_preexistente + strlen("block"));
+
+            // Tomar bloque físico actual
+            char *bloque_fisico_viejo = strdup(bloques_fisicos[i]);
+
+            // Si el bloque es el mismo, no hacer nada
+            if(atoi(bloque_fisico_viejo) == atoi(bloque_preexistente + strlen("block"))) {
+                free(path_bloque_logico);
+                free(hash);
+                continue;
+            }
+
+            char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico_viejo));
+
             // Deslinkear el bloque logico
             unlink(path_bloque_logico);
-            log_info(logger_storage, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloques_fisicos[i]));
-
-            // Liberar bloque físico actual
-            char *bloque_fisico_viejo = strdup(bloques_fisicos[i]);
-            char *path_bloque_fisico_viejo = string_from_format("%s/block%04d.dat", PATH_PHYSICAL_BLOCKS, atoi(bloque_fisico_viejo));
+            log_info(logger_storage, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, i, atoi(bloque_fisico_viejo));
 
             // Chequear si nadie más referencia al bloque físico
             liberar_bloque_si_corrresponde(query_id, path_bloque_fisico_viejo, atoi(bloque_fisico_viejo));
@@ -454,15 +473,13 @@ t_opcode commit_tag(int query_id, char *file, char *tag) {
         free(hash);
     }
 
-    config_save(tabla_hash);
-
     // Actualizar estado en metadata
     config_set_value(config_metadata, "ESTADO", "COMMITED");
     char *bloques_texto = string_from_array(bloques_fisicos);
     config_set_value(config_metadata, "BLOCKS", bloques_texto);
     config_save(config_metadata);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_unlock(lock);
 
     // Liberar memoria
     free(file_tag);
@@ -491,9 +508,14 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_get(dict_locks_tags, file_tag);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    pthread_rwlock_wrlock(lock);
 
     usleep(RETARDO_OPERACION * 1000); // Retardo
+
     // Abrir metadata
     char *path_metadata = string_from_format("%s/metadata.config", path_tag);
     t_config *config_metadata = config_create(path_metadata);
@@ -554,9 +576,6 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
         // Deslinkear el bloque lógico del bloque físico 0
         unlink(path_bloque_logico);
         log_info(logger_storage, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d", query_id, file, tag, bloque_logico, bloque_fisico);
-
-        // Chequear si nadie más referencia al bloque físico (hace falta??? Es el bloque 0...)
-        liberar_bloque_si_corrresponde(query_id, path_bloque_fisico_actual, bloque_fisico);
 
         free(path_bloque_fisico_actual);
 
@@ -651,7 +670,7 @@ t_opcode escribir_bloque(int query_id, char *file, char *tag, void *buffer, int 
     fwrite(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_unlock(lock);
 
     // Liberar memoria
     free(path_tag);
@@ -690,7 +709,11 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    pthread_rwlock_rdlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_get(dict_locks_tags, file_tag);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    pthread_rwlock_rdlock(lock);
 
     usleep(RETARDO_OPERACION * 1000);     // Retardo en segundos
     usleep(RETARDO_ACCESO_BLOQUE * 1000); // Retardo en segundos para leer el bloque
@@ -707,7 +730,7 @@ t_opcode leer_bloque(int query_id, char *file, char *tag, void *buffer, int bloq
     fread(buffer, 1, BLOCK_SIZE, f);
     fclose(f);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_unlock(lock);
 
     // Liberar memoria
     free(path_tag);
@@ -739,7 +762,11 @@ t_opcode eliminar_tag(int query_id, char *file, char *tag) {
 
     char *file_tag = string_from_format("%s:%s", file, tag);
 
-    pthread_rwlock_wrlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_mutex_lock(&mutex_dict_locks_tags);
+    void *lock = dictionary_remove(dict_locks_tags, file_tag);
+    pthread_mutex_unlock(&mutex_dict_locks_tags);
+
+    pthread_rwlock_wrlock(lock);
 
     usleep(RETARDO_OPERACION * 1000); // Retardo en segundos
 
@@ -782,14 +809,11 @@ t_opcode eliminar_tag(int query_id, char *file, char *tag) {
     remove(path_metadata);
     rmdir(path_tag);
 
-    pthread_rwlock_unlock(dictionary_get(dict_locks_tags, file_tag));
+    pthread_rwlock_unlock(lock);
 
     // Eliminar el lock del diccionario
-    pthread_mutex_lock(&mutex_dict_locks_tags);
-    if(dictionary_has_key(dict_locks_tags, file_tag)) {
-        dictionary_remove_and_destroy(dict_locks_tags, file_tag, free);
-    }
-    pthread_mutex_unlock(&mutex_dict_locks_tags);
+    pthread_rwlock_destroy((pthread_rwlock_t *)lock);
+    free(lock);
 
     // Liberar memoria
     free(file_tag);

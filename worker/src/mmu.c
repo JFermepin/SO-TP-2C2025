@@ -12,6 +12,7 @@ static char algoritmo[32] = {0};
 static int puntero_clock = 0;
 
 static Marco *tabla_marcos = NULL;
+static pthread_mutex_t mutex_mmu;
 
 static void delay_memoria() {
     if(retardo_memoria > 0) {
@@ -71,18 +72,18 @@ static int elegir_victima_CLOCKM() {
     // 1. (U=0, M=0) - Mejor víctima
     // 2. (U=0, M=1) - Segunda mejor (mientras bajamos U de 1 a 0)
     // Intentamos hasta encontrar víctima (garantizado eventualmente)
-    while (true) {
+    while(true) {
         // Paso 1: Buscar (0, 0) sin modificar bit U
         int inicio = puntero_clock;
         do {
             Marco *m = &tabla_marcos[puntero_clock];
-            if (!m->usado && !m->modificado) {
+            if(!m->usado && !m->modificado) {
                 int victima = puntero_clock;
                 avanzar_clock(); // Dejar el puntero en el siguiente para la próxima
                 return victima;
             }
             puntero_clock = (puntero_clock + 1) % cantidad_marcos;
-        } while (puntero_clock != inicio);
+        } while(puntero_clock != inicio);
 
         // Paso 2: Buscar (0, 1) cambiando U=1 -> U=0
         // Si encontramos (0, 1), esa es la víctima.
@@ -90,24 +91,24 @@ static int elegir_victima_CLOCKM() {
         inicio = puntero_clock;
         do {
             Marco *m = &tabla_marcos[puntero_clock];
-            if (!m->usado && m->modificado) {
+            if(!m->usado && m->modificado) {
                 int victima = puntero_clock;
                 avanzar_clock(); // Dejar el puntero en el siguiente
                 return victima;
             }
-            
-            if (m->usado) {
+
+            if(m->usado) {
                 m->usado = false; // Segunda oportunidad
             }
-            
+
             puntero_clock = (puntero_clock + 1) % cantidad_marcos;
-        } while (puntero_clock != inicio);
-        
+        } while(puntero_clock != inicio);
+
         // Si llegamos acá, se ejecutaron los pasos 1 y 2 sin éxito.
         // Pero en el paso 2, habremos cambiado muchos U=1 a U=0.
         // Volvemos al inicio del while(true) para ejecutar pasos 3 y 4 (que son iguales a 1 y 2).
     }
-    return 0; 
+    return 0;
 }
 
 t_opcode flush_victima_if_needed(int query_id, Marco *m, int marco_idx) {
@@ -160,7 +161,7 @@ t_opcode cargar_pagina_en_marco(int query_id, int marco_index, const char *file,
     if(m->ultima_ref) {
         temporal_destroy(m->ultima_ref);
     }
-    m->ultima_ref = temporal_create(); 
+    m->ultima_ref = temporal_create();
     m->libre = false;
 
     log_info(logger_worker, "## Query %d: Se asigna el Marco: %d a la Página: %d perteneciente al - File: %s - Tag: %s\n", query_id, marco_index, pagina, file, tag);
@@ -204,6 +205,8 @@ t_opcode mmu_traer_pagina(int query_id, const char *file, const char *tag, int p
 }
 
 void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algoritmo) {
+
+    pthread_mutex_init(&mutex_mmu, NULL);
 
     tam_memoria = _tam_memoria;
     tam_pagina = _tam_pagina;
@@ -253,8 +256,14 @@ void mmu_init(int _tam_memoria, int _tam_pagina, int _retardo, const char *_algo
 }
 
 t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion_base, int tamanio, void *buffer, int *bytes) {
-    if(!buffer || tamanio <= 0)
+
+    pthread_mutex_lock(&mutex_mmu);
+
+    if(!buffer || tamanio <= 0) {
+        pthread_mutex_unlock(&mutex_mmu);
         return -1;
+    }
+
     int bytes_leidos = 0;
 
     while(bytes_leidos < tamanio) {
@@ -270,6 +279,7 @@ t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion
             t_opcode respuesta = mmu_traer_pagina(query_id, file, tag, pagina, &marco);
             if(respuesta != OK) {
                 printf("Query %d: - Error al traer página - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+                pthread_mutex_unlock(&mutex_mmu);
                 return respuesta;
             }
         }
@@ -290,13 +300,19 @@ t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion
     }
 
     *bytes = bytes_leidos;
+
+    pthread_mutex_unlock(&mutex_mmu);
+
     return OK;
 }
 
 t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccion_base, const char *contenido) {
 
+    pthread_mutex_lock(&mutex_mmu);
+
     if(!contenido)
         abort();
+
     int len = (int)strlen(contenido);
     int bytes_escritos = 0;
 
@@ -313,6 +329,7 @@ t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccio
             t_opcode respuesta = mmu_traer_pagina(query_id, file, tag, pagina, &marco);
             if(respuesta != OK) {
                 printf("Query %d: - Error al traer página para escribir - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+                pthread_mutex_unlock(&mutex_mmu);
                 return respuesta;
             }
         }
@@ -336,10 +353,15 @@ t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccio
         bytes_escritos += bytes_a_escribir;
     }
 
+    pthread_mutex_unlock(&mutex_mmu);
+
     return OK;
 }
 
 t_opcode mmu_flush(int query_id, const char *file, const char *tag) {
+
+    pthread_mutex_lock(&mutex_mmu);
+
     log_trace(logger_worker, "[MMU] Flush de File: %s Tag: %s", file, tag);
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre &&
@@ -354,15 +376,21 @@ t_opcode mmu_flush(int query_id, const char *file, const char *tag) {
                 log_trace(logger_worker, "Query %d: - Bloque Lógico Escrito: %s:%s - Pag:%d (Marco %d)", query_id, file, tag, tabla_marcos[i].numero_pagina, i);
             } else {
                 log_error(logger_worker, "MMU: ERROR al escribir bloque %s:%s pag %d (marco %d)", file, tag, tabla_marcos[i].numero_pagina, i);
+                pthread_mutex_unlock(&mutex_mmu);
                 return respuesta;
             }
         }
     }
 
+    pthread_mutex_unlock(&mutex_mmu);
+
     return OK;
 }
 
 t_opcode mmu_flush_all(int query_id) {
+
+    pthread_mutex_lock(&mutex_mmu);
+
     log_trace(logger_worker, "Flush global de todas las páginas modificadas");
     for(int i = 0; i < cantidad_marcos; i++) {
         if(!tabla_marcos[i].libre && tabla_marcos[i].modificado) {
@@ -373,10 +401,13 @@ t_opcode mmu_flush_all(int query_id) {
                 tabla_marcos[i].modificado = false;
             } else {
                 log_error(logger_worker, "ERROR persistiendo %s:%s pag %d (marco %d)", tabla_marcos[i].file, tabla_marcos[i].tag, tabla_marcos[i].numero_pagina, i);
+                pthread_mutex_unlock(&mutex_mmu);
                 return respuesta;
             }
         }
     }
+
+    pthread_mutex_unlock(&mutex_mmu);
 
     return OK;
 }

@@ -51,6 +51,9 @@ void crear_bitmap() {
         log_error(logger_storage, "Error al sincronizar el bitmap con el archivo");
     }
 
+    bitarray_set_bit(bitmap, 0); // Marcar bloque 0 como usado
+    msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+
     log_info(logger_storage, "Bitmap creado con %d bloques (%d bytes)", BLOCK_COUNT, tam_bitmap);
 }
 
@@ -127,40 +130,42 @@ int buscar_bloque_libre_y_ocuparlo(int query_id) {
 
 void liberar_bloque_si_corrresponde(int query_id, char *path_bloque_fisico, int bloque_fisico) {
 
-    struct stat st;
-    if(stat(path_bloque_fisico, &st) == 0) {
-        if(st.st_nlink == 1) {
-            // Nadie más lo usa → liberar en bitmap
-            pthread_mutex_lock(&mutex_bitmap);
+    if(bloque_fisico != 0) {
+        struct stat st;
+        if(stat(path_bloque_fisico, &st) == 0) {
+            if(st.st_nlink == 1) {
+                // Nadie más lo usa → liberar en bitmap
+                pthread_mutex_lock(&mutex_bitmap);
 
-            bitarray_clean_bit(bitmap, bloque_fisico); // Marcar el bloque como libre
-            msync(bitmap->bitarray, bitmap->size, MS_SYNC);
+                bitarray_clean_bit(bitmap, bloque_fisico); // Marcar el bloque como libre
+                msync(bitmap->bitarray, bitmap->size, MS_SYNC);
 
-            FILE *f = fopen(path_bloque_fisico, "rb");
-            if(!f) {
-                log_error(logger_storage, "No se pudo abrir el bloque fisico %d en: %s", bloque_fisico, path_bloque_fisico);
-                free(path_bloque_fisico);
-                abort();
+                FILE *f = fopen(path_bloque_fisico, "rb");
+                if(!f) {
+                    log_error(logger_storage, "No se pudo abrir el bloque fisico %d en: %s", bloque_fisico, path_bloque_fisico);
+                    free(path_bloque_fisico);
+                    abort();
+                }
+
+                // Leer contenido completo
+                void *buffer = malloc(BLOCK_SIZE);
+                fread(buffer, 1, BLOCK_SIZE, f);
+                fclose(f);
+
+                // Calcular hash
+                char *hash = crypto_md5(buffer, BLOCK_SIZE);
+
+                free(buffer);
+
+                char *nombre_bloque_fisico = string_from_format("block%04d", bloque_fisico);
+                eliminar_bloque_hash(hash, nombre_bloque_fisico); // Eliminar hash en caso de que exista en la tabla
+
+                free(nombre_bloque_fisico);
+                free(hash);
+
+                pthread_mutex_unlock(&mutex_bitmap);
+                log_info(logger_storage, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, bloque_fisico);
             }
-
-            // Leer contenido completo
-            void *buffer = malloc(BLOCK_SIZE);
-            fread(buffer, 1, BLOCK_SIZE, f);
-            fclose(f);
-
-            // Calcular hash
-            char *hash = crypto_md5(buffer, BLOCK_SIZE);
-
-            free(buffer);
-
-            char *nombre_bloque_fisico = string_from_format("block%04d", bloque_fisico);
-            eliminar_bloque_hash(hash, nombre_bloque_fisico); // Eliminar hash en caso de que exista en la tabla
-
-            free(nombre_bloque_fisico);
-            free(hash);
-
-            pthread_mutex_unlock(&mutex_bitmap);
-            log_info(logger_storage, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, bloque_fisico);
         }
     }
 }

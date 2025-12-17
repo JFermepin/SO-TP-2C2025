@@ -11,7 +11,7 @@ void *run_query() {
         t_opcode resultado = execute_instruction(inst);
 
         int query_id = query_actual->id;
-        
+
         if(resultado != OK && query_actual->finalizada) {
 
             log_info(logger_worker, "## Query %d: Finalizada por error de storage", query_actual->id);
@@ -43,7 +43,7 @@ void *run_query() {
     // Guardar datos ANTES de destruir
     int query_id = query_actual->id;
     int query_pc = query_actual->pc;
-    
+
     // Destruir y limpiar
     query_local_destruir(query_actual);
     query_actual = NULL;
@@ -54,8 +54,8 @@ void *run_query() {
     cargar_int_al_buffer(paquete->buffer, query_pc);
     enviar_paquete(paquete, *socket_master);
     destruir_paquete(paquete);
-    
+
     log_info(logger_worker, "## Query %d: Desalojada por pedido del Master", query_id);
-    
+
     return 0;
 }
