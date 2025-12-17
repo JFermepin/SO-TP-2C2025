@@ -154,11 +154,13 @@ void manejar_desalojo_query(int query_id) {
     pthread_mutex_lock(&mutex_query_actual);
     if(query_actual == NULL) {
         log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido pero no hay query corriendo");
+        pthread_mutex_unlock(&mutex_query_actual);
         return;
     }
 
     if(query_id != query_actual->id) {
         log_error(logger_worker, "[MASTER -> WORKER] DESALOJAR_QUERY recibido para la query %d pero la query actual es %d", query_id, query_actual->id);
+        pthread_mutex_unlock(&mutex_query_actual);
         abort();
     }
 

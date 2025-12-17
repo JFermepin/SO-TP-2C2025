@@ -205,9 +205,9 @@ bool comparar_prioridad(void* query1, void* query2) {
     if (!q1->fue_desalojada && q2->fue_desalojada) {
         return false; // q1 no fue desalojada, q2 sí -> q2 primero
     }
-    
-    // Ambas desalojadas o ambas nuevas, mantener orden original
-    return false;
+
+    // Tercer crterio: FIFO, orden de llegada
+    return q1->id < q2->id;
 }
 
 void monitor_ordenar_por_prioridad(t_monitor_cola *monitor) {
