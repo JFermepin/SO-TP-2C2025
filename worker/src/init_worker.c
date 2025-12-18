@@ -33,7 +33,7 @@ int inicializar_logger_worker() {
         return -1;
     }
 
-    char* log_name = string_from_format("worker_%d.log", WORKER_ID);
+    char *log_name = string_from_format("worker_%d.log", WORKER_ID);
 
     logger_worker = log_create(log_name, "WORKER_LOG", 1, log_level);
     if(logger_worker == NULL) {
@@ -47,7 +47,7 @@ int inicializar_logger_worker() {
 }
 
 int inicializar_config_worker() {
-    char* path = string_from_format("configs/%s", CONFIG_PATH);
+    char *path = string_from_format("configs/%s", CONFIG_PATH);
     config_worker = config_create(path);
     if(config_worker == NULL) {
         fprintf(stderr, "Error en la creacion del config, path: %s\n", path);
@@ -67,7 +67,7 @@ int inicializar_config_worker() {
     if(IP_MASTER == NULL || PUERTO_MASTER == NULL || IP_STORAGE == NULL ||
        PUERTO_STORAGE == NULL || TAM_MEMORIA == NULL || RETARDO_MEMORIA == NULL ||
        ALGORITMO_REEMPLAZO == NULL || PATH_QUERIES == NULL || LOG_LEVEL == NULL) {
-        fprintf(stderr, "Error: Faltan parámetros en el archivo de configuración.\n");
+        log_error(logger_worker, "Error: Faltan parámetros en el archivo de configuración.");
         return -1;
     }
     free(path);

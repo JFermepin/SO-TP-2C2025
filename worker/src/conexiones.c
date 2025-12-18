@@ -122,13 +122,13 @@ void manejar_recepcion_query(t_paquete *paquete) {
     }
 
     t_query_local *nueva_query = query_local_crear(qid, qpc, archivo_query);
-    
+
     pthread_mutex_lock(&mutex_query_actual);
-    
+
     if(query_actual != NULL) {
         log_error(logger_worker, "ENVIAR_QUERY recibido pero ya hay una query corriendo (ID: %d)", query_actual->id);
         pthread_mutex_unlock(&mutex_query_actual); // Liberar antes de salir
-        query_local_destruir(nueva_query); // Limpiar la que creamos al pedo
+        query_local_destruir(nueva_query);         // Limpiar la que creamos al pedo
         abort();
     }
 
