@@ -2,7 +2,6 @@
 bin/
 obj/
 *.log
-*.config
 
 # Eclipse files
 .settings/
@@ -18,5 +17,3 @@ obj/
 !.vscode/launch.json
 !.vscode/settings.json
 !.vscode/tasks.json
-
-queries/
