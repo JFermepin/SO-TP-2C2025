@@ -23,7 +23,7 @@ fi
 # Ejecutamos las 4 instancias pasando config y prioridad
 # Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-./bin/query_control query.config MEMORIA_WORKER_2_1 0
+./bin/query_control query.config MEMORIA_WORKER_2 0
 
 echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
 read
