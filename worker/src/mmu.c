@@ -294,7 +294,7 @@ t_opcode mmu_read(int query_id, const char *file, const char *tag, int direccion
             temporal_destroy(tabla_marcos[marco].ultima_ref);
         }
         tabla_marcos[marco].ultima_ref = temporal_create();
-        log_info(logger_worker, "Query %d: Acción: LEER - Dirección Física: %d - Bytes: %d\n", query_id, addr, bytes_a_leer);
+        log_info(logger_worker, "Query %d: Acción: LEER - Dirección Física: %d - Valor: %.*s\n", query_id, addr, bytes_a_leer, (char *)buffer + bytes_leidos);
 
         bytes_leidos += bytes_a_leer;
     }
@@ -325,10 +325,10 @@ t_opcode mmu_write(int query_id, const char *file, const char *tag, int direccio
 
         int marco = buscar_marco_por_pagina(file, tag, pagina);
         if(marco == -1) {
-            printf("Query %u: Acción: ESCRIBIR - Dirección Física: %d-%d - Marco:%d - Offset:%d - Bytes:%d\n", query_id, marco, pagina, marco, offset, bytes_a_escribir);
+            log_trace(logger_worker, "Query %u: Acción: ESCRIBIR -  Hay que traer pagina", query_id);
             t_opcode respuesta = mmu_traer_pagina(query_id, file, tag, pagina, &marco);
             if(respuesta != OK) {
-                printf("Query %d: - Error al traer página para escribir - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
+                log_error(logger_worker, "Query %d: - Error al traer página para escribir - File: %s - Tag: %s - Pagina: %d\n", query_id, file, tag, pagina);
                 pthread_mutex_unlock(&mutex_mmu);
                 return respuesta;
             }

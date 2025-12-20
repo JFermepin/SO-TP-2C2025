@@ -132,11 +132,6 @@ void notificar_query_finalizada_ok(uint32_t query_id) {
     enviar_paquete(paquete, query->fd_query_control);
     log_trace(logger_master, "Query Control notificado: Query %d terminada", query_id);
 
-    if(strcmp(ALGORITMO_PLANIFICACION, "FIFO") == 0) {
-        sem_post(contador_workers_disponibles);
-    } else if(strcmp(ALGORITMO_PLANIFICACION, "PRIORIDADES") == 0) {
-        sem_post(contador_prioridades);
-    }
     destruir_paquete(paquete);
 }
 
