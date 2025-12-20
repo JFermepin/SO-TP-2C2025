@@ -1,19 +1,29 @@
 #!/bin/bash
+# Script corregido para correr Query Control desde 'query_control/pruebas/'
 
-cd ..
-mkdir -p logs
+# 1. Ajuste de Directorio:
+#    Vamos al directorio del script y subimos un nivel (..)
+#    Esto nos deja parados en la carpeta 'query_control' principal.
+cd "$(dirname "$0")/.."
 
-echo ">>> Preparando Storage 5..."
+# 2. Configurar librerías
+#    Ahora que estamos en 'query_control', '../utils/bin' apunta correctamente a la raíz del proyecto.
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/../utils/bin
 
-cp queries/STORAGE_5 .
+# 3. Ejecutar
+echo "=== INICIANDO QUERY CONTROL (Desde subcarpeta pruebas) ==="
 
-BIN_QC="./bin/query_control"
-CONFIG_QC="query.config"
+# Verificamos si existe el binario en 'query_control/bin/query_control'
+if [ ! -f "./bin/query_control" ]; then
+    echo "ERROR: No se encuentra bin/query_control. Asegurate de estar compilado (make all)."
+    read
+    exit 1
+fi
 
-echo ">>> Lanzando Query STORAGE_5..."
+# Ejecutamos las 4 instancias pasando config y prioridad
+# Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-$BIN_QC "$CONFIG_QC" "STORAGE_5" 1
+./bin/query_control query.config STORAGE_5 0
 
-rm STORAGE_5
-
-echo ">>> Query STORAGE_5 enviada."
+echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
+read

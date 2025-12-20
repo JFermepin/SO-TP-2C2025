@@ -1,19 +1,29 @@
 #!/bin/bash
+# Script corregido para correr Query Control desde 'query_control/pruebas/'
 
-cd ..
-mkdir -p logs
+# 1. Ajuste de Directorio:
+#    Vamos al directorio del script y subimos un nivel (..)
+#    Esto nos deja parados en la carpeta 'query_control' principal.
+cd "$(dirname "$0")/.."
 
-echo ">>> Preparando Etapa 2: MEMORIA_WORKER_2..."
+# 2. Configurar librerías
+#    Ahora que estamos en 'query_control', '../utils/bin' apunta correctamente a la raíz del proyecto.
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/../utils/bin
 
-cp queries/MEMORIA_WORKER_2 .
+# 3. Ejecutar
+echo "=== INICIANDO QUERY CONTROL (Desde subcarpeta pruebas) ==="
 
-BIN_QC="./bin/query_control"
-CONFIG_QC="query.config"
+# Verificamos si existe el binario en 'query_control/bin/query_control'
+if [ ! -f "./bin/query_control" ]; then
+    echo "ERROR: No se encuentra bin/query_control. Asegurate de estar compilado (make all)."
+    read
+    exit 1
+fi
 
-# Ejecutar con Prioridad 0
-$BIN_QC "$CONFIG_QC" "MEMORIA_WORKER_2" 0
+# Ejecutamos las 4 instancias pasando config y prioridad
+# Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-# Limpieza
-rm MEMORIA_WORKER_2
+./bin/query_control query.config MEMORIA_WORKER_2_1 0
 
-echo ">>> Fin Etapa 2. Verificá los reemplazos en el log del Worker."
+echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
+read

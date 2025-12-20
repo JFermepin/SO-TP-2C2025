@@ -1,31 +1,38 @@
 #!/bin/bash
+# Script corregido para correr Query Control desde 'query_control/pruebas/'
 
-cd ..
-mkdir -p logs
+# 1. Ajuste de Directorio:
+#    Vamos al directorio del script y subimos un nivel (..)
+#    Esto nos deja parados en la carpeta 'query_control' principal.
+cd "$(dirname "$0")/.."
 
-echo ">>> Preparando entorno Storage..."
+# 2. Configurar librerías
+#    Ahora que estamos en 'query_control', '../utils/bin' apunta correctamente a la raíz del proyecto.
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/../utils/bin
 
-cp queries/STORAGE_1 .
-cp queries/STORAGE_2 .
-cp queries/STORAGE_3 .
-cp queries/STORAGE_4 .
+# 3. Ejecutar
+echo "=== INICIANDO QUERY CONTROL (Desde subcarpeta pruebas) ==="
 
-BIN_QC="./bin/query_control"
-CONFIG_QC="query.config"
+# Verificamos si existe el binario en 'query_control/bin/query_control'
+if [ ! -f "./bin/query_control" ]; then
+    echo "ERROR: No se encuentra bin/query_control. Asegurate de estar compilado (make all)."
+    read
+    exit 1
+fi
 
-echo ">>> Lanzando las 4 Queries de Storage..."
+# Ejecutamos las 4 instancias pasando config y prioridad
+# Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-# Usamos las prioridades que tenías en tu archivo original
-$BIN_QC "$CONFIG_QC" "STORAGE_1" 0 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "STORAGE_2" 2 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "STORAGE_3" 4 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "STORAGE_4" 6 &
+./bin/query_control query.config STORAGE_1 0 &
+sleep 0.5
 
-wait
+./bin/query_control query.config STORAGE_2 2 &
+sleep 0.5
 
-rm STORAGE_1 STORAGE_2 STORAGE_3 STORAGE_4
+./bin/query_control query.config STORAGE_3 4 &
+sleep 0.5
 
-echo ">>> Prueba Storage 1 finalizada."
+./bin/query_control query.config STORAGE_4 6 &
+
+echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
+read

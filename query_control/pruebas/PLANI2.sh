@@ -1,36 +1,38 @@
 #!/bin/bash
+# Script corregido para correr Query Control desde 'query_control/pruebas/'
 
-# 1. Salir de "pruebas" e ir a "query_control"
-cd ..
+# 1. Ajuste de Directorio:
+#    Vamos al directorio del script y subimos un nivel (..)
+#    Esto nos deja parados en la carpeta 'query_control' principal.
+cd "$(dirname "$0")/.."
 
-# 2. Asegurar carpeta logs
-mkdir -p logs
+# 2. Configurar librerías
+#    Ahora que estamos en 'query_control', '../utils/bin' apunta correctamente a la raíz del proyecto.
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/../utils/bin
 
-echo "Preparando entorno para Aging..."
+# 3. Ejecutar
+echo "=== INICIANDO QUERY CONTROL (Desde subcarpeta pruebas) ==="
 
-# Copiamos las queries para evitar problemas de rutas en el log
-cp queries/AGING_1 .
-cp queries/AGING_2 .
-cp queries/AGING_3 .
-cp queries/AGING_4 .
+# Verificamos si existe el binario en 'query_control/bin/query_control'
+if [ ! -f "./bin/query_control" ]; then
+    echo "ERROR: No se encuentra bin/query_control. Asegurate de estar compilado (make all)."
+    read
+    exit 1
+fi
 
-BIN_QC="./bin/query_control"
-CONFIG_QC="query.config"
+# Ejecutamos las 4 instancias pasando config y prioridad
+# Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-echo "Enviando queries para prueba PRIORIDADES + AGING..."
+./bin/query_control query.config AGING_1 4 &
+sleep 0.5
 
-# Ejecutamos pasando SOLO el nombre del archivo
-$BIN_QC "$CONFIG_QC" "AGING_1" 10 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "AGING_2" 8 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "AGING_3" 1 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "AGING_4" 0 &
+./bin/query_control query.config AGING_2 3 &
+sleep 0.5
 
-wait
+./bin/query_control query.config AGING_3 5 &
+sleep 0.5
 
-# Limpieza
-rm AGING_1 AGING_2 AGING_3 AGING_4
+./bin/query_control query.config AGING_4 1 &
 
-echo "Todas las queries de Aging han sido enviadas."
+echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
+read

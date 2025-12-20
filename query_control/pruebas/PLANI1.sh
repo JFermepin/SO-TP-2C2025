@@ -1,43 +1,38 @@
 #!/bin/bash
+# Script corregido para correr Query Control desde 'query_control/pruebas/'
 
-# 1. Salir de la carpeta "pruebas" e ir a "query_control"
-cd ..
+# 1. Ajuste de Directorio:
+#    Vamos al directorio del script y subimos un nivel (..)
+#    Esto nos deja parados en la carpeta 'query_control' principal.
+cd "$(dirname "$0")/.."
 
-# 2. Asegurarnos que existan los directorios necesarios (por si acaso)
-# Nota: Si tu codigo no guarda en "logs/", lo guardará en la raiz. No pasa nada.
-mkdir -p logs
+# 2. Configurar librerías
+#    Ahora que estamos en 'query_control', '../utils/bin' apunta correctamente a la raíz del proyecto.
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/../utils/bin
 
-echo "Preparando entorno..."
+# 3. Ejecutar
+echo "=== INICIANDO QUERY CONTROL (Desde subcarpeta pruebas) ==="
 
-# --- EL TRUCO ---
-# Copiamos las queries desde la carpeta general a ESTA carpeta.
-# Al tenerlas acá, podemos llamarlas solo por su nombre "FIFO_1"
-# en vez de "../queries/FIFO_1". Esto evita que el nombre del log se rompa.
-cp ../queries/FIFO_1 .
-cp ../queries/FIFO_2 .
-cp ../queries/FIFO_3 .
-cp ../queries/FIFO_4 .
+# Verificamos si existe el binario en 'query_control/bin/query_control'
+if [ ! -f "./bin/query_control" ]; then
+    echo "ERROR: No se encuentra bin/query_control. Asegurate de estar compilado (make all)."
+    read
+    exit 1
+fi
 
-# Definimos variables locales
-BIN_QC="./bin/query_control"
-CONFIG_QC="query.config"
+# Ejecutamos las 4 instancias pasando config y prioridad
+# Se asume que el binario recibe: ./query_control [archivo.config] [prioridad]
 
-echo "Enviando queries..."
+./bin/query_control query.config FIFO_1 4 &
+sleep 0.5
 
-# 3. Ejecutamos usando SOLO EL NOMBRE DEL ARCHIVO (sin rutas)
-$BIN_QC "$CONFIG_QC" "FIFO_1" 4 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "FIFO_2" 3 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "FIFO_3" 5 &
-sleep 0.1
-$BIN_QC "$CONFIG_QC" "FIFO_4" 1 &
-sleep 0.1
+./bin/query_control query.config FIFO_2 3 &
+sleep 0.5
 
-# Esperamos a que terminen todos los procesos en segundo plano
-wait
+./bin/query_control query.config FIFO_3 5 &
+sleep 0.5
 
-# 4. Limpieza: Borramos las copias de los archivos .txt para no dejar basura
-rm FIFO_1 FIFO_2 FIFO_3 FIFO_4
+./bin/query_control query.config FIFO_4 1 &
 
-echo "Prueba terminada exitosamente."
+echo -e "\n\n[Proceso terminado. Presiona ENTER para salir]"
+read
