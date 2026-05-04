@@ -1,7 +1,17 @@
-# tp-scaffold
+# TP UTNSO
 
-Esta es una plantilla de proyecto diseñada para generar un TP de Sistemas
-Operativos de la UTN FRBA.
+## Descripción del proyecto
+
+Sistema distribuido simulado desarrollado como Trabajo Práctico de la materia **Sistemas Operativos** de la **UTN FRBA** (2° cuatrimestre 2025).
+
+El sistema conlleva una simulacion de Sistema Operativo sobre un sistema de archivos distribuido, compuesto por cuatro módulos que se comunican mediante sockets:
+
+- **Query Control**: cliente que envía archivos de consulta al Master junto con una prioridad.
+- **Master**: planificador central que distribuye consultas a los Workers usando los algoritmos `FIFO` o `PRIORIDADES` (con aging configurable).
+- **Worker**: ejecuta las instrucciones de cada consulta (`CREATE`, `WRITE`, `READ`, `COMMIT`, etc.) a través de una MMU propia que gestiona memoria virtual paginada respaldada por el Storage.
+- **Storage**: sistema de archivos persistente con asignación por bitmap, tabla hash de bloques y retardos configurables para simular accesos a disco.
+
+La comunicación entre módulos usa un protocolo de serialización propio implementado en la biblioteca compartida `utils`.
 
 ## Dependencias
 
@@ -25,9 +35,9 @@ El ejecutable resultante de la compilación se guardará en la carpeta `bin` del
 módulo. Ejemplo:
 
 ```sh
-cd kernel
+cd master
 make
-./bin/kernel
+./bin/master
 ```
 
 ## Importar desde Visual Studio Code
@@ -39,54 +49,3 @@ repositorio:
 ```bash
 code tp.code-workspace
 ```
-
-## Checkpoint
-
-Para cada checkpoint de control obligatorio, se debe crear un tag en el
-repositorio con el siguiente formato:
-
-```
-checkpoint-{número}
-```
-
-Donde `{número}` es el número del checkpoint, ejemplo: `checkpoint-1`.
-
-Para crear un tag y subirlo al repositorio, podemos utilizar los siguientes
-comandos:
-
-```bash
-git tag -a checkpoint-{número} -m "Checkpoint {número}"
-git push origin checkpoint-{número}
-```
-
-> [!WARNING]
-> Asegúrense de que el código compila y cumple con los requisitos del checkpoint
-> antes de subir el tag.
-
-## Entrega
-
-Para desplegar el proyecto en una máquina Ubuntu Server, podemos utilizar el
-script [so-deploy] de la cátedra:
-
-```bash
-git clone https://github.com/sisoputnfrba/so-deploy.git
-cd so-deploy
-./deploy.sh -r=release -p=utils -p=query_control -p=master -p=worker -p=storage "tp-{año}-{cuatri}-{grupo}"
-```
-
-El mismo se encargará de instalar las Commons, clonar el repositorio del grupo
-y compilar el proyecto en la máquina remota.
-
-> [!NOTE]
-> Ante cualquier duda, pueden consultar la documentación en el repositorio de
-> [so-deploy], o utilizar el comando `./deploy.sh --help`.
-
-## Guías útiles
-
-- [Cómo interpretar errores de compilación](https://docs.utnso.com.ar/primeros-pasos/primer-proyecto-c#errores-de-compilacion)
-- [Cómo utilizar el debugger](https://docs.utnso.com.ar/guias/herramientas/debugger)
-- [Cómo configuramos Visual Studio Code](https://docs.utnso.com.ar/guias/herramientas/code)
-- **[Guía de despliegue de TP](https://docs.utnso.com.ar/guías/herramientas/deploy)**
-
-[so-commons-library]: https://github.com/sisoputnfrba/so-commons-library
-[so-deploy]: https://github.com/sisoputnfrba/so-deploy
